@@ -6,6 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 <script src="data.js"></script>
+<script src="download.js?v=20261201c"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -610,6 +611,7 @@
       </a>
     </nav>
     <a class="site-nav-tour" href="https://www.youtube.com/@DianaJensen-510" target="_blank" rel="noopener noreferrer">Watch a Tutorial<span class="sr-only"> on YouTube</span></a>
+    <a class="site-nav-tour" href="brief.html">Make a county one-pager</a>
     </div>
     <h1>Applications</h1>
     <p class="page-lead">Approvals, denials, and withdrawals — who applied, and how long the county took to decide.</p>
@@ -2027,16 +2029,7 @@ function countsForCounty(county, month, mode) {
   const pop = mode || populationMode;
   if (pop === 'students') return studentHeadlineFromRaw(studentRawForCounty(county, month));
   if (pop === 'ssi') return ssiHeadlineFromRaw(ssiRawForCounty(county, month));
-  const s = DATA.series[county];
-  if (!s) return null;
-  return {
-    disposed: s.disposed[month],
-    approved: s.approved[month],
-    withdrawn: s.withdrawn[month],
-    ineligible: s.ineligible[month],
-    procedural: s.procedural[month],
-    estimated: estimatedFlagsFor(s, month)
-  };
+  return allApplicationCounts(DATA.series[county], month);
 }
 function countsForEntity(entity, month, mode) {
   const pop = mode || populationMode;
@@ -2656,6 +2649,15 @@ function appendNestedShareChart(wrap, hoverId, titleText, labels, stack, countsA
     }
   });
   nestedCharts.push(chart);
+  CalFreshDownload.publish(recTitle, chart, {
+    family: 'outcomes',
+    title: recTitle.textContent.replace(/\s+/g, ' ').trim(),
+    selection: [recTitle.textContent.replace(/\s+/g, ' ').trim()],
+    chartKind: countMode ? 'line' : 'column',
+    stacked: !countMode,
+    valueFormat: countMode ? 'count' : 'percent',
+    categoryHeader: 'Month'
+  });
   return datasets;
 }
 function appendNestedRateChart(wrap, hoverId, titleText, labels, stack, countsAt, showMonthAxis, denomLabel, hideZeroHover, opts) {
@@ -2745,6 +2747,14 @@ function appendNestedRateChart(wrap, hoverId, titleText, labels, stack, countsAt
     }
   });
   nestedCharts.push(chart);
+  CalFreshDownload.publish(recTitle, chart, {
+    family: 'outcomes',
+    title: recTitle.textContent.replace(/\s+/g, ' ').trim(),
+    selection: [denomLabel || recTitle.textContent.replace(/\s+/g, ' ').trim()],
+    chartKind: 'line',
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
   return datasets;
 }
 function appendNestedCountChart(wrap, hoverId, titleText, labels, data, color, label, showMonthAxis, pane, getNote) {
@@ -2811,6 +2821,14 @@ function appendNestedCountChart(wrap, hoverId, titleText, labels, data, color, l
     }
   });
   nestedCharts.push(chart);
+  CalFreshDownload.publish(recTitle, chart, {
+    family: 'outcomes',
+    title: recTitle.textContent.replace(/\s+/g, ' ').trim(),
+    selection: [label],
+    chartKind: 'line',
+    valueFormat: 'count',
+    categoryHeader: 'Month'
+  });
 }
 
 function syncBreakoutUi() {
@@ -2893,6 +2911,15 @@ function appendOutcomeMixChart(cell, hoverId, pane, labels, showMonthAxis) {
     }
   });
   areaCharts.push(mixChart);
+  CalFreshDownload.publish(title, mixChart, {
+    family: 'outcomes',
+    title: title.textContent.replace(/\s+/g, ' ').trim(),
+    selection: [title.textContent.replace(/\s+/g, ' ').trim(), document.getElementById('areaCaption').textContent],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
   return datasets;
 }
 
@@ -2933,24 +2960,7 @@ function sumDisposed(geos, month, mode) {
   return { disposed: disposed, estimated: estimated };
 }
 function calloutBenefit(mode, month) {
-  const hh = benefitPerHousehold(month, DATA.benefit_by_month || {});
-  if (mode === 'ssi') {
-    const ssiMap = DATA.ssi_benefit_by_month || {};
-    const ssi = benefitPerHousehold(month, ssiMap);
-    if (ssi.period && ssiMap[ssi.period] != null) {
-      return Object.assign({ source: 'ssi' }, ssi);
-    }
-    return Object.assign({ source: 'all' }, hh);
-  }
-  if (mode === 'students') {
-    const perMap = DATA.benefit_per_person_by_month || {};
-    const per = benefitPerHousehold(month, perMap);
-    if (per.period && perMap[per.period] != null) {
-      return Object.assign({ source: 'person' }, per);
-    }
-    return Object.assign({ source: 'all' }, hh);
-  }
-  return Object.assign({ source: 'all' }, hh);
+  return issuanceForMode(month, mode);
 }
 function calloutRateNote(mode, benefit, solo) {
   const who = solo
@@ -3016,11 +3026,9 @@ function fillProceduralCallout() {
       ', the 1% estimate is not available for ' + fmtMonth(month) + '.</p>';
   } else if (rows.length === 1) {
     const r = filled[0];
-    body.innerHTML = '<p>' + inPlacePhrase(placeLabel) +
-      ', if 1% of ' + applicantsNoun(r.mode) +
-      ' were approved instead of procedurally denied in ' + fmtMonth(month) +
-      ', that would represent ' + casesText(r.pack) +
-      ' receiving an estimated ' + dollarsText(r.pack, r.mode) + '.</p>';
+    body.innerHTML = '<p>' + proceduralImpactSentence(
+      placeLabel, month, r.mode, r.pack.disposed, r.pack.estimated
+    ) + '</p>';
   } else {
     const items = rows.map(r => {
       if (!r.pack || r.pack.disposed <= 0) {
@@ -3038,6 +3046,27 @@ function fillProceduralCallout() {
     calloutRateNote(mode, calloutBenefit(mode, month), solo)
   ).join('. ') +
     '. 1% is of applications disposed that month. This is one month of benefits, and some of those households may not have been eligible.';
+  const impactSeries = rows.map(r => {
+    const impact = r.pack ? proceduralOnePercent(r.pack.disposed, month, r.mode) : null;
+    return {
+      name: popLabel(r.mode),
+      format: 'general',
+      values: [
+        r.pack ? r.pack.disposed : null,
+        impact ? impact.cases : null,
+        impact && impact.benefit ? impact.benefit.value : null,
+        impact ? impact.dollars : null
+      ]
+    };
+  });
+  CalFreshDownload.publishTable(document.querySelector('#proceduralCallout h3'), {
+    family: 'procedural',
+    title: 'What is the impact of procedural denials?',
+    selection: [placeLabel, fmtMonth(month), body.textContent.replace(/\s+/g, ' ').trim()],
+    categoryHeader: 'Item',
+    categories: ['Applications disposed', '1% of those', 'Issuance used', 'Estimated dollars per month'],
+    series: impactSeries
+  });
 }
 
 function buildAreaCharts() {
@@ -3475,6 +3504,14 @@ function buildTimelinessCharts() {
     }
   });
   timelinessCharts.push(chart);
+  CalFreshDownload.publish(document.getElementById('latePlotTitle'), chart, {
+    family: 'timeliness',
+    title: document.getElementById('latePlotTitle').textContent,
+    selection: [document.getElementById('latePlotTitle').textContent],
+    chartKind: 'line',
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
 
   const names = series.map(s => s.label);
   const thead = document.querySelector('#lateChartTable thead tr');
@@ -3621,6 +3658,14 @@ function buildDaysChart(labels, geos, counties, regions, sizes) {
     }
   });
   timelinessCharts.push(chart);
+  CalFreshDownload.publish(document.getElementById('daysPlotTitle'), chart, {
+    family: 'days',
+    title: document.getElementById('daysPlotTitle').textContent,
+    selection: [document.getElementById('daysPlotTitle').textContent],
+    chartKind: 'line',
+    valueFormat: 'days',
+    categoryHeader: 'Month'
+  });
 
   const names = series.map(s => s.label);
   const thead = document.querySelector('#daysChartTable thead tr');
@@ -3734,6 +3779,15 @@ function buildRecertLagChart(labels, geos) {
     'continuing-eligible recerts overdue (federal funding)'
   );
   timelinessCharts.push(chart);
+  CalFreshDownload.publish(document.getElementById('daysPlotTitle'), chart, {
+    family: 'timeliness',
+    title: document.getElementById('daysPlotTitle').textContent,
+    selection: [captionEl.textContent],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
   const thead = document.querySelector('#daysChartTable thead tr');
   thead.innerHTML = '<th scope="col">Month</th>' + stack.map(s => '<th scope="col">' + s.label + '</th>').join('');
   renderAccessibleTable(document.querySelector('#daysChartTable tbody'), labels.map((m, i) => {
@@ -3765,22 +3819,42 @@ function buildDaysBucketCharts(labels, geos) {
     population: 'all',
     geoTitle: geo.title
   });
-  daysBucketCharts.push(buildPercentStackChart(
+  const esChart = buildPercentStackChart(
     document.getElementById('esBucketChart'),
     'esBucketHover',
     labels,
     monthly,
     DAYS_BUCKET_ES_STACK,
     'expedited approvals'
-  ));
-  daysBucketCharts.push(buildPercentStackChart(
+  );
+  daysBucketCharts.push(esChart);
+  CalFreshDownload.publish(document.getElementById('esBucketTitle'), esChart, {
+    family: 'approvalBuckets',
+    title: document.getElementById('esBucketTitle').textContent.replace(/\s+/g, ' ').trim(),
+    selection: ['Expedited approvals'],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
+  const neChart = buildPercentStackChart(
     document.getElementById('neBucketChart'),
     'neBucketHover',
     labels,
     monthly,
     DAYS_BUCKET_NE_STACK,
     'non-expedited approvals'
-  ));
+  );
+  daysBucketCharts.push(neChart);
+  CalFreshDownload.publish(document.getElementById('neBucketTitle'), neChart, {
+    family: 'approvalBuckets',
+    title: document.getElementById('neBucketTitle').textContent.replace(/\s+/g, ' ').trim(),
+    selection: ['Non-expedited approvals'],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
 }
 
 function syncGeoRangeUi() {
@@ -4402,6 +4476,15 @@ function buildBucketChart() {
     : (populationMode === 'ssi' ? 'SSI household applications, ' : '');
   document.querySelector('#bucketChartTable caption').textContent =
     'Application outcomes monthly snapshot by county, ' + popCaption + groupCaption + ', ' + sortCaption;
+  CalFreshDownload.publish(document.getElementById('bucketPlotTitle'), bucketChart, {
+    family: 'outcomeBars',
+    title: document.getElementById('bucketPlotTitle').textContent,
+    selection: [document.getElementById('bucketSub') ? document.getElementById('bucketSub').textContent : ''],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'County'
+  });
 }
 
 const bucketFilters = document.getElementById('bucketFilters');

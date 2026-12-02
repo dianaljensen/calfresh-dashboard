@@ -6,6 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 <script src="data.js"></script>
+<script src="download.js?v=20261201c"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -208,6 +209,7 @@
       </a>
     </nav>
     <a class="site-nav-tour" href="https://www.youtube.com/@DianaJensen-510" target="_blank" rel="noopener noreferrer">Watch a Tutorial<span class="sr-only"> on YouTube</span></a>
+    <a class="site-nav-tour" href="brief.html">Make a county one-pager</a>
     </div>
     <h1>Quality Control</h1>
     <p class="page-lead">Two checks on county decisions: did households get the right amount, and was a denial or closing the right call?</p>
@@ -625,6 +627,14 @@ function buildQcChart() {
     });
     return row;
   }));
+  CalFreshDownload.publish(document.querySelector('.card-title-row h2'), qcChart, {
+    family: 'qc',
+    title: 'Error rates',
+    selection: [document.getElementById('qcCaption').textContent],
+    chartKind: 'line',
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
 }
 
 function initDashboard() {

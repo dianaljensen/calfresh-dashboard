@@ -632,8 +632,10 @@ function fmtRefreshedAt(ts) {
   });
 }
 
+let DATA_REFRESHED_LABEL = '';
 function setFeedStatus(statusEl, fetchedAt) {
   const when = fmtRefreshedAt(fetchedAt) || fmtRefreshedAt(Date.now());
+  DATA_REFRESHED_LABEL = when;
   statusEl.className = 'live-note';
   statusEl.textContent = 'Data sources last refreshed ' + when + '.';
 }
@@ -2881,6 +2883,126 @@ function statewideSsiApprovedBenefitByMonth(ssiSeries) {
   return map;
 }
 
+function allApplicationCounts(seriesRow, month) {
+  if (!seriesRow || !seriesRow.disposed) return null;
+  return {
+    disposed: seriesRow.disposed[month],
+    approved: seriesRow.approved[month],
+    withdrawn: seriesRow.withdrawn[month],
+    ineligible: seriesRow.ineligible[month],
+    procedural: seriesRow.procedural[month],
+    estimated: estimatedFlagsFor(seriesRow, month)
+  };
+}
+
+function issuanceForMode(month, mode) {
+  const data = (typeof DATA !== 'undefined' && DATA) || {};
+  const hh = benefitPerHousehold(month, data.benefit_by_month || {});
+  if (mode === 'ssi') {
+    const ssiMap = data.ssi_benefit_by_month || {};
+    const ssi = benefitPerHousehold(month, ssiMap);
+    if (ssi.period && ssiMap[ssi.period] != null) return Object.assign({ source: 'ssi' }, ssi);
+    return Object.assign({ source: 'all' }, hh);
+  }
+  if (mode === 'students') {
+    const perMap = data.benefit_per_person_by_month || {};
+    const per = benefitPerHousehold(month, perMap);
+    if (per.period && perMap[per.period] != null) return Object.assign({ source: 'person' }, per);
+    return Object.assign({ source: 'all' }, hh);
+  }
+  return Object.assign({ source: 'all' }, hh);
+}
+
+function proceduralOnePercent(disposed, month, mode) {
+  if (disposed == null || !(disposed > 0)) return null;
+  const benefit = issuanceForMode(month, mode || 'all');
+  const cases = disposed * 0.01;
+  return {
+    cases: cases,
+    benefit: benefit,
+    dollars: benefit.value == null ? null : cases * benefit.value
+  };
+}
+
+function formatCountPlain(v) {
+  if (v == null || isNaN(v)) return 'n/a';
+  return Math.round(v).toLocaleString('en-US');
+}
+function formatMoneyPlain(v) {
+  if (v == null || isNaN(v)) return 'n/a';
+  const abs = Math.abs(v);
+  if (abs >= 1e6) return '$' + (v / 1e6).toFixed(1) + ' million';
+  return '$' + Math.round(v).toLocaleString('en-US');
+}
+function formatMonthPlain(m) {
+  if (!m) return '';
+  const parts = String(m).split('-');
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const idx = parseInt(parts[1], 10) - 1;
+  if (!names[idx]) return String(m);
+  return names[idx] + ' ' + parts[0];
+}
+function proceduralCasesText(cases, estimated) {
+  let text;
+  if (cases < 0.5) text = 'fewer than 1 additional case';
+  else if (Math.round(cases) === 1) text = '1 additional case';
+  else text = formatCountPlain(cases) + ' additional cases';
+  if (estimated) text = '~' + text;
+  return text;
+}
+function proceduralApplicantsNoun(mode) {
+  if (mode === 'students') return 'college student applicants';
+  if (mode === 'ssi') return 'SSI household applicants';
+  return 'all applicants';
+}
+function proceduralPlacePhrase(label) {
+  if (/ region$/.test(label)) return 'In the ' + label;
+  if (/ counties$/.test(label) && label.indexOf(' and ') === -1) return 'In the ' + label;
+  return 'In ' + label;
+}
+function proceduralImpactSentence(placeLabel, month, mode, disposed, estimated) {
+  const monthLabel = formatMonthPlain(month);
+  const where = proceduralPlacePhrase(placeLabel);
+  const impact = proceduralOnePercent(disposed, month, mode);
+  if (!impact) {
+    return where + ', the 1% estimate is not available for ' + monthLabel + '.';
+  }
+  const dollars = impact.dollars == null ? 'n/a' : formatMoneyPlain(impact.dollars) + '/month';
+  return where + ', if 1% of ' + proceduralApplicantsNoun(mode) +
+    ' were approved instead of procedurally denied in ' + monthLabel +
+    ', that would represent ' + proceduralCasesText(impact.cases, estimated) +
+    ' receiving an estimated ' + dollars + '.';
+}
+
+function placeDueRow(seriesRow, kind, month) {
+  if (!seriesRow) return null;
+  if (kind === 'apps') return (seriesRow.apps && seriesRow.apps[month]) || null;
+  return (seriesRow[kind] && seriesRow[kind][month]) || null;
+}
+function combinedDueRow(seriesRow, month) {
+  return sumDueRows([
+    placeDueRow(seriesRow, 'recert', month),
+    placeDueRow(seriesRow, 'sar7', month)
+  ]);
+}
+function lostBenefitsForRow(row, month) {
+  const data = (typeof DATA !== 'undefined' && DATA) || {};
+  const benefit = benefitPerHousehold(month, data.benefit_by_month || {});
+  const late = dueLateLossHouseholdMonths(row);
+  const reapp = dueReappEligHouseholdMonths(row);
+  const lateDollars = (late && benefit.value != null) ? late.householdMonths * benefit.value : null;
+  const reappDollars = (reapp && reapp.households && benefit.value != null) ? reapp.householdMonths * benefit.value : null;
+  const parts = [lateDollars, reappDollars].filter(v => v != null);
+  return {
+    benefit: benefit,
+    late: late,
+    reapp: reapp,
+    lateDollars: lateDollars,
+    reappDollars: reappDollars,
+    total: parts.length ? parts.reduce((a, b) => a + b, 0) : null
+  };
+}
+
 function benefitPerHousehold(period, byMonth) {
   // Prefer that month. If issuances lag (usually one month), use the latest
   // month at or before it. Do not use a hardcoded dollar rate.
@@ -3410,6 +3532,45 @@ async function startLiveChurnDashboard(initDashboard) {
     );
     DATA.benefit_by_month = statewideBenefitByMonth(monthlyLoaded.rows || []);
     const fetchedAt = [cf18Loaded.fetchedAt, monthlyLoaded.fetchedAt]
+      .filter(t => typeof t === 'number' && isFinite(t));
+    setFeedStatus(statusEl, fetchedAt.length ? Math.min.apply(null, fetchedAt) : Date.now());
+    mainEl.hidden = false;
+    initDashboard();
+  } catch (err) {
+    statusEl.className = 'prototype-note error-note';
+    statusEl.innerHTML = '<strong>Could not load live spreadsheet data.</strong> ' +
+      String(err.message || err);
+  }
+}
+
+async function startLiveBriefDashboard(initDashboard) {
+  const statusEl = document.getElementById('dataStatus');
+  const mainEl = document.getElementById('dashboardMain');
+
+  try {
+    statusEl.className = 'prototype-note';
+    statusEl.innerHTML = 'Loading current data...';
+
+    const [monthlyLoaded, outcomeLoaded, cf18Loaded] = await Promise.all([
+      loadMonthlyRows(),
+      loadOutcomeRows(),
+      loadCf18ChurnRows()
+    ]);
+    const monthlyRows = monthlyLoaded.rows || [];
+    DATA = buildDashboardData({
+      monthly: toColumnBlock(monthlyRows, MONTHLY_ROW_COLUMNS),
+      age_bands: toColumnBlock([], ['county', 'period', 'elderly', 'a1859', 'children'])
+    });
+    const outcomes = buildOutcomesData(outcomeLoaded.rows, DATA.county_meta);
+    DATA.outcome_series = outcomes.series;
+    DATA.outcome_months = outcomes.months;
+    const churn = buildChurnData(cf18Loaded.rows, DATA.county_meta);
+    DATA.churn_series = churn.series;
+    DATA.churn_months = churn.months;
+    DATA.churn_latest = churn.latest_complete_month;
+    DATA.due_stack = churn.due_stack;
+    DATA.benefit_by_month = statewideBenefitByMonth(monthlyRows);
+    const fetchedAt = [monthlyLoaded.fetchedAt, outcomeLoaded.fetchedAt, cf18Loaded.fetchedAt]
       .filter(t => typeof t === 'number' && isFinite(t));
     setFeedStatus(statusEl, fetchedAt.length ? Math.min.apply(null, fetchedAt) : Date.now());
     mainEl.hidden = false;

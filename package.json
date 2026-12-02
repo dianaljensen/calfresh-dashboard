@@ -3,7 +3,13 @@
     "export-data": "node scripts/export-frontend-data.js"
   },
   "dependencies": {
+    "chartsheet": "^0.3.2",
+    "exceljs": "^4.4.0",
     "jsdom": "^30.0.1",
     "papaparse": "^5.7.0"
+  },
+  "devDependencies": {
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2"
   }
 }

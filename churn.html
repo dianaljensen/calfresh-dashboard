@@ -6,6 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 <script src="data.js"></script>
+<script src="download.js?v=20261201c"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -486,6 +487,7 @@
       </a>
     </nav>
     <a class="site-nav-tour" href="https://www.youtube.com/@DianaJensen-510" target="_blank" rel="noopener noreferrer">Watch a Tutorial<span class="sr-only"> on YouTube</span></a>
+    <a class="site-nav-tour" href="brief.html">Make a county one-pager</a>
     </div>
     <h1>Churn</h1>
     <p class="page-lead">What happens when a recertification or SAR 7 is due, and how often people who were recently on CalFresh apply again.</p>
@@ -1748,13 +1750,10 @@ copySelectOptions(sizeFilterEl, whoSizeFilterEl);
 copySelectOptions(countyFilterEl, whoCountyFilterEl);
 
 function placeRow(kind) {
-  const s = DATA.series[selectedPlace];
-  if (!s) return null;
-  if (kind === 'apps') return s.apps[selectedMonth] || null;
-  return (s[kind] && s[kind][selectedMonth]) || null;
+  return placeDueRow(DATA.series[selectedPlace], kind, selectedMonth);
 }
 function dueRowFor(kind) {
-  if (kind === 'combined') return sumDueRows([placeRow('recert'), placeRow('sar7')]);
+  if (kind === 'combined') return combinedDueRow(DATA.series[selectedPlace], selectedMonth);
   return placeRow(kind);
 }
 
@@ -1868,7 +1867,7 @@ function buildStackChart(canvasId, hoverId, stack, row, denomKey, getNote, extra
   const existing = Chart.getChart(canvas);
   if (existing) existing.destroy();
   clearHoverTooltip(document.getElementById(hoverId));
-  return new Chart(canvas, {
+  const chart = new Chart(canvas, {
     type: 'bar',
     data: {
       labels: [fmtMonth(selectedMonth)],
@@ -1901,6 +1900,24 @@ function buildStackChart(canvasId, hoverId, stack, row, denomKey, getNote, extra
       }
     }
   });
+  publishChurnChart(canvasId, chart, canvasId === 'whoChart' ? 'whoApplied' : 'churnDue');
+  return chart;
+}
+
+function publishChurnChart(canvasId, chart, family, opts) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !chart || typeof CalFreshDownload === 'undefined') return;
+  const plot = canvas.closest('.chart-plot');
+  const title = plot && plot.querySelector('.chart-plot-title, h3, h2');
+  CalFreshDownload.publish(title || canvas.parentElement, chart, Object.assign({
+    family: family,
+    title: title ? title.textContent.replace(/\s+/g, ' ').trim() : canvasId,
+    selection: [placeName(), fmtMonthLong(selectedMonth)],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  }, opts || {}));
 }
 
 function updateSnapshotCopy() {
@@ -1999,17 +2016,17 @@ function applyDueClock() {
 }
 
 function fillLostCallout(recert, sar7) {
-  const benefit = benefitPerHousehold(selectedMonth, DATA.benefit_by_month || {});
+  const benefit = lostBenefitsForRow(recert || sar7, selectedMonth).benefit;
   function fillClock(prefix, row) {
-    const late = dueLateLossHouseholdMonths(row);
-    const reapp = dueReappEligHouseholdMonths(row);
+    const est = lostBenefitsForRow(row, selectedMonth);
+    const late = est.late;
     const daysEl = document.getElementById(prefix + 'DaysLost');
     const subEl = document.getElementById(prefix + 'DaysLostSub');
     const lateEl = document.getElementById(prefix + 'LateDollars');
     const reappEl = document.getElementById(prefix + 'ReappDollars');
     const totalEl = document.getElementById(prefix + 'LostTotal');
-    const lateDollars = (late && benefit.value != null) ? late.householdMonths * benefit.value : null;
-    const reappDollars = (reapp && reapp.households && benefit.value != null) ? reapp.householdMonths * benefit.value : null;
+    const lateDollars = est.lateDollars;
+    const reappDollars = est.reappDollars;
     if (!late) {
       daysEl.textContent = 'n/a';
       subEl.textContent = 'No late-with-loss households in this month.';
@@ -2042,6 +2059,45 @@ function fillLostCallout(recert, sar7) {
   }
   note += '. Late with loss converts Item 7 days to months with a 30-day month. Eligible reapplications count 1–4 months of lag. Does not include no-return or ineligible reapplications.';
   document.getElementById('lostBenefitsNote').textContent = note;
+  const recertEst = lostBenefitsForRow(recert, selectedMonth);
+  const sar7Est = lostBenefitsForRow(sar7, selectedMonth);
+  CalFreshDownload.publishTable(document.getElementById('lostToggle'), {
+    family: 'churnLost',
+    title: 'Estimated Lost Benefits',
+    selection: [placeName(), fmtMonthLong(selectedMonth)],
+    categoryHeader: 'Item',
+    categories: [
+      'Late with loss, households',
+      'Average days lost',
+      'Late with loss, dollars',
+      'Eligible reapplications, dollars',
+      'Total dollars'
+    ],
+    series: [
+      {
+        name: 'Recertification',
+        format: 'general',
+        values: [
+          recertEst.late ? recertEst.late.households : null,
+          recertEst.late ? recertEst.late.days : null,
+          recertEst.lateDollars,
+          recertEst.reappDollars,
+          recertEst.total
+        ]
+      },
+      {
+        name: 'SAR 7',
+        format: 'general',
+        values: [
+          sar7Est.late ? sar7Est.late.households : null,
+          sar7Est.late ? sar7Est.late.days : null,
+          sar7Est.lateDollars,
+          sar7Est.reappDollars,
+          sar7Est.total
+        ]
+      }
+    ]
+  });
 }
 
 function updateLostHero() {
@@ -2077,7 +2133,7 @@ function buildReappOutcomeChart(canvasId, hoverId, kind) {
     total: pack.total,
     estimated: pack.estimated
   } : null;
-  return new Chart(canvas, {
+  const chart = new Chart(canvas, {
     type: 'bar',
     data: {
       labels: [fmtMonth(selectedMonth)],
@@ -2108,6 +2164,8 @@ function buildReappOutcomeChart(canvasId, hoverId, kind) {
       }
     }
   });
+  publishChurnChart(canvasId, chart, 'churnReapp');
+  return chart;
 }
 
 function buildReappTimeChart(canvasId, hoverId, kind) {
@@ -2126,7 +2184,7 @@ function buildReappTimeChart(canvasId, hoverId, kind) {
     if (countMode) return pack.total || 0;
     return total ? shareOf(pack.total, total) : 0;
   });
-  return new Chart(canvas, {
+  const chart = new Chart(canvas, {
     type: 'bar',
     data: {
       labels: labels,
@@ -2188,6 +2246,12 @@ function buildReappTimeChart(canvasId, hoverId, kind) {
       }
     }
   });
+  publishChurnChart(canvasId, chart, 'churnTime', {
+    stacked: false,
+    valueFormat: countMode ? 'count' : 'percent',
+    categoryHeader: 'When they came back'
+  });
+  return chart;
 }
 
 function mixSortRate(row, key, denomKey) {
@@ -2481,6 +2545,16 @@ function buildRankChart(cfg) {
     }
   });
   cfg.setChart(chart);
+  const rankTitle = document.getElementById(cfg.titleId);
+  CalFreshDownload.publish(rankTitle, chart, {
+    family: cfg.canvasId === 'whoCountyChart' ? 'whoApplied' : 'churnCounty',
+    title: rankTitle ? rankTitle.textContent.replace(/\s+/g, ' ').trim() : cfg.plotTitle,
+    selection: [document.getElementById(cfg.captionId) ? document.getElementById(cfg.captionId).textContent : ''],
+    chartKind: 'column',
+    stacked: true,
+    valueFormat: 'percent',
+    categoryHeader: 'County'
+  });
 
   const tableHead = document.querySelector('#' + cfg.tableId + ' thead tr');
   tableHead.innerHTML = '<th scope="col">County</th>' +

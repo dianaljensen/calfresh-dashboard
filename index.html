@@ -6,6 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 <script src="data.js"></script>
+<script src="download.js?v=20261201c"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -664,6 +665,7 @@
       </a>
     </nav>
     <a class="site-nav-tour" href="https://www.youtube.com/@DianaJensen-510" target="_blank" rel="noopener noreferrer">Watch a Tutorial<span class="sr-only"> on YouTube</span></a>
+    <a class="site-nav-tour" href="brief.html">Make a county one-pager</a>
     </div>
     <h1>Participation Trends</h1>
     <p class="sub">This is a working prototype I developed for the love of the data visualization game.<br>All data is from public sources, hopefully a little easier to explore now.<br>Send me suggestions or corrections at <button type="button" class="copy-email" data-email="diana@djconsults.com" title="Copy email address" aria-label="Copy diana@djconsults.com">diana@djconsults.com</button>.<span class="copy-email-status" aria-live="polite"></span></p>
@@ -2540,6 +2542,14 @@ function buildMovementCharts() {
         }
       }
     });
+    CalFreshDownload.publish(title, chart, {
+      family: 'movement',
+      title: title.textContent,
+      selection: [document.getElementById('movementCaption').textContent],
+      chartKind: 'column',
+      stacked: true,
+      categoryHeader: 'Month'
+    });
     movementCharts.push(chart);
   });
 
@@ -2686,6 +2696,13 @@ function stepFillSeries(seriesForEntity, months) {
   });
 }
 
+// Months that actually have a reading, before the step holds that reading flat.
+// The Excel download keeps only these months so a July age-group snapshot is
+// not repeated as if it were a new count every month.
+function observedMask(members, labels, hasReading) {
+  return labels.map(m => members.some(c => hasReading(c, m)));
+}
+
 // Rounds up to a clean 1/2/5-times-a-power-of-ten value, the same family of
 // "nice numbers" Chart.js's own autoscaler reaches for -- used to pin the axis
 // max to the total series alone, so toggling an overlay on/off never nudges
@@ -2802,6 +2819,23 @@ function ageBandValues(county, region, field, labels) {
   }
   const bandSeries = (county && DL.age_bands.series[county]) || {};
   return stepFillSeries(Object.fromEntries(Object.entries(bandSeries).map(([m, v]) => [m, v[field]])), labels);
+}
+
+function ageBandObserved(county, region, field, labels) {
+  const members = region ? regionMemberCounties(region, currentSizes()) : [county];
+  return observedMask(members, labels, (c, m) => {
+    const row = DL.age_bands.series[c] && DL.age_bands.series[c][m];
+    return !!(row && row[field] != null);
+  });
+}
+
+function overlayObserved(layer, county, region, labels) {
+  if (!layer || (layer.cadence !== 'quarterly' && layer.cadence !== 'annual')) return null;
+  const members = region ? regionMemberCounties(region, currentSizes()) : [county];
+  return observedMask(members, labels, (c, m) => {
+    const series = layer.series[c] || {};
+    return series[m] != null;
+  });
 }
 
 function personsValues(county, region, labels) {
@@ -2957,6 +2991,7 @@ function buildTotalChart(counties, regions, sizes) {
     const bandColors = ['#c9a227', '#5b3a8e', '#1f2430'];
     const bandNames = ['Children (under 18)', 'Age 18–59', '60+'];
     const bandData = bandFields.map(field => ageBandValues(singleCounty, singleRegion, field, labels));
+    const bandObserved = bandFields.map(field => ageBandObserved(singleCounty, singleRegion, field, labels));
     bandData.forEach((data, i) => {
       datasets.push({
         label: bandNames[i],
@@ -2968,7 +3003,8 @@ function buildTotalChart(counties, regions, sizes) {
         pointRadius: 0,
         borderWidth: 1,
         spanGaps: false,
-        order: 1
+        order: 1,
+        _exportObserved: bandObserved[i]
       });
     });
     caveats.push('Age groups are a July snapshot each year, so a jump in July is CDSS publishing the new annual numbers — not a sudden enrollment change. Each July reading holds flat until the next July.');
@@ -3114,7 +3150,8 @@ function buildTotalChart(counties, regions, sizes) {
         _valueKind: isPct ? 'percent' : (isY1 ? 'dollars' : 'count'),
         _labelFormat: isPct
           ? (v => v.toFixed(1) + '%')
-          : (isY1 ? fmtDollarsAbbrev : (v => (v/1000).toFixed(1) + 'K'))
+          : (isY1 ? fmtDollarsAbbrev : (v => (v/1000).toFixed(1) + 'K')),
+        _exportObserved: isQuarterly ? overlayObserved(layer, singleCounty, singleRegion, labels) : null
       });
       if (isQuarterly) cadenceClauses.push(quarterlyPhrases[key] || (layer.label + ' on a quarterly basis'));
     });
@@ -3372,6 +3409,14 @@ function buildTotalChart(counties, regions, sizes) {
       (ds._valueKind === 'percent' ? Number(ds.data[i]).toFixed(1) + '%' :
       (ds.yAxisID === 'y1' || ds._valueKind === 'dollars' ? fmtDollarsFull(ds.data[i]) : Math.round(ds.data[i]).toLocaleString('en-US'))))
   ]));
+  CalFreshDownload.publish(document.getElementById('totalTitle'), totalChart, {
+    family: 'participation',
+    title: document.getElementById('totalTitle').textContent,
+    subtitle: document.getElementById('totalCaption').textContent,
+    selection: [document.getElementById('totalCaption').textContent],
+    chartKind: 'line',
+    categoryHeader: 'Month'
+  });
 }
 
 Object.keys(layerCheckboxes).forEach(key => {
@@ -3559,6 +3604,14 @@ function buildYoyChart(counties, regions, sizes) {
       return v === null || v === undefined ? 'n/a' : v.toFixed(1) + '%';
     })
   ]));
+  CalFreshDownload.publish(document.getElementById('yoyTitle'), yoyChart, {
+    family: 'yoy',
+    title: document.getElementById('yoyTitle').textContent,
+    selection: [document.getElementById('yoyCaption').textContent],
+    chartKind: 'line',
+    valueFormat: 'percent',
+    categoryHeader: 'Month'
+  });
 }
 
 statewideCompareTotalBtn.addEventListener('click', () => {
@@ -4585,6 +4638,17 @@ function buildBucketChart() {
     return [c, group ? group.name : '', mergedValues[i].toFixed(1) + '%'];
   }));
   if (bucketMapSvg) paintBucketMap();
+  CalFreshDownload.publish(document.getElementById('bucketPlotTitle'), bucketChart, {
+    family: 'countyChange',
+    title: document.getElementById('bucketPlotTitle').textContent,
+    selection: [
+      document.getElementById('bucketSub').textContent,
+      document.getElementById('bucketFiltersSummary').textContent
+    ],
+    chartKind: 'column',
+    valueFormat: 'percent',
+    categoryHeader: 'County'
+  });
 }
 
 [regionFilterEl, sizeFilterEl, countyFilterEl].forEach(el => el.addEventListener('change', buildBucketChart));
