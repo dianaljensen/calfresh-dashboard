@@ -71,6 +71,25 @@
     padding: 16px 18px 18px; margin: 0 0 22px;
   }
   .card.link-a { border-left: 4px solid var(--accent2); background: rgba(251,121,6,0.05); }
+  .card.qc-further {
+    border-left: 4px solid var(--accent);
+    background: #f7fbfb;
+  }
+  .qc-further h2 { font-size: 16px; margin: 0 0 8px; }
+  .qc-further p { font-size: 13px; line-height: 1.5; margin: 0; max-width: 46em; }
+  .qc-further a { font-weight: 700; color: var(--dark-blue); }
+  .qc-further a:hover { color: var(--accent); }
+  .qc-further-shot-link {
+    display: block; margin-top: 12px; line-height: 0; font-weight: 400;
+  }
+  .qc-further-shot-link:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px;
+  }
+  .qc-further-shot {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff;
+  }
+  .qc-further-shot-link:hover .qc-further-shot { border-color: var(--accent); }
   .card-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
   .card-title-row h2 { font-size: 16px; margin: 0; }
   .qc-callout {
@@ -263,6 +282,14 @@
       <thead><tr><th scope="col">Month</th></tr></thead>
       <tbody></tbody>
     </table>
+  </div>
+
+  <div class="card qc-further">
+    <h2>Explore error rates more</h2>
+    <p>Georgetown University’s Better Government Lab <a href="https://zwguo.shinyapps.io/snap-qc/" target="_blank" rel="noopener noreferrer">SNAP Quality Control Error Viewer<span class="sr-only"> (opens in a new tab)</span></a> is a great tool for exploring the historical national and state record: error pathway (what went wrong, how, and why), error severity in dollars, and demographics. Check it out!</p>
+    <a class="qc-further-shot-link" href="https://zwguo.shinyapps.io/snap-qc/" target="_blank" rel="noopener noreferrer">
+      <img class="qc-further-shot" src="assets/snap-qc-error-viewer.jpg" width="1024" height="577" alt="Error Pathways in the SNAP Quality Control Error Viewer, from what went wrong to how and why it happened. Opens in a new tab.">
+    </a>
   </div>
 
   <section class="keep-exploring" aria-labelledby="keepExploringTitle">
