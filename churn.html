@@ -580,7 +580,7 @@
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification &amp; SAR 7">Recertification &amp; SAR 7 · California</span>
           </h3>
-          <p class="caption" id="combinedReappCaption">Of households who missed recertification or a SAR 7 and came back with a new application</p>
+          <p class="caption" id="combinedReappCaption">Of households who missed recertification or a SAR 7 that month and came back with a new application</p>
           <div class="chart-hover" id="combinedReappHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="combinedReappChart" aria-hidden="true"></canvas></div>
         </div>
@@ -589,7 +589,7 @@
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification">Recertification · California</span>
           </h3>
-          <p class="caption" id="recertReappCaption">Of households who missed recertification and came back with a new application</p>
+          <p class="caption" id="recertReappCaption">Of households who missed recertification that month and came back with a new application</p>
           <div class="chart-hover" id="recertReappHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="recertReappChart" aria-hidden="true"></canvas></div>
         </div>
@@ -598,7 +598,7 @@
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="SAR 7">SAR 7 · California</span>
           </h3>
-          <p class="caption" id="sar7ReappCaption">Of households who missed a SAR 7 and came back with a new application</p>
+          <p class="caption" id="sar7ReappCaption">Of households who missed a SAR 7 that month and came back with a new application</p>
           <div class="chart-hover" id="sar7ReappHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="sar7ReappChart" aria-hidden="true"></canvas></div>
         </div>
@@ -702,7 +702,7 @@
       <tbody></tbody>
     </table>
     <table class="sr-only" id="reappTable">
-      <caption>Reapplications after a missed recertification or SAR 7, eligible versus ineligible</caption>
+      <caption>Reapplications after a missed recertification or SAR 7 that month, eligible versus ineligible</caption>
       <thead><tr><th scope="col">Report type</th><th scope="col">Eligible (churn)</th><th scope="col">Ineligible</th><th scope="col">Reapplications</th></tr></thead>
       <tbody></tbody>
     </table>
@@ -2017,6 +2017,9 @@ function updateSnapshotCopy() {
   set('combinedCaption', 'Of households scheduled for recertification (RRR) or a SAR 7 in ' + m);
   set('recertCaption', 'Of households scheduled for recertification (RRR) in ' + m);
   set('sar7Caption', 'Of households scheduled for a SAR 7 in ' + m);
+  set('combinedReappCaption', reappOutcomeCaption('combined', m));
+  set('recertReappCaption', reappOutcomeCaption('recert', m));
+  set('sar7ReappCaption', reappOutcomeCaption('sar7', m));
   set('whoMetric', 'Who applied in ' + m);
   const apps = placeRow('apps');
   const disposed = apps && apps.all != null ? fmtCount(apps.all) : '';
@@ -2048,6 +2051,8 @@ function updateSnapshotCopy() {
   if (recertCap) recertCap.textContent = 'Recertification outcomes as a share of households scheduled in ' + m;
   if (sar7Cap) sar7Cap.textContent = 'SAR 7 outcomes as a share of households scheduled in ' + m;
   if (whoCap) whoCap.textContent = 'Who applied in ' + m + ' as a share of applications disposed';
+  const reappCap = document.querySelector('#reappTable caption');
+  if (reappCap) reappCap.textContent = 'Reapplications after a missed recertification or SAR 7 in ' + m + ', eligible versus ineligible';
 }
 
 function buildSnapshot() {
@@ -2211,10 +2216,19 @@ function updateLostHero() {
   else subEl.textContent = 'Recertification and SAR 7 combined. Late with loss plus eligible reapplications.';
 }
 
-function reappHoverNote(pack) {
+function reappMissedPhrase(kind, monthLong) {
+  if (kind === 'recert') return 'households who missed recertification in ' + monthLong;
+  if (kind === 'sar7') return 'households who missed a SAR 7 in ' + monthLong;
+  return 'households who missed recertification or a SAR 7 in ' + monthLong;
+}
+function reappOutcomeCaption(kind, monthLong) {
+  return 'Of ' + reappMissedPhrase(kind, monthLong) + ' and came back with a new application';
+}
+function reappHoverNote(pack, kind) {
+  const monthLong = fmtMonthLong(selectedMonth);
   if (!pack || !pack.total) return { note: 'No reapplications in this cohort' };
   return {
-    note: 'Of ' + fmtCount(pack.total) + ' reapplications',
+    note: 'Of ' + fmtCount(pack.total) + ' ' + reappMissedPhrase(kind, monthLong) + ' and came back with a new application',
     approx: !!pack.estimated
   };
 }
@@ -2247,7 +2261,7 @@ function buildReappOutcomeChart(canvasId, hoverId, kind) {
         stackBandLabels: { values: true, leaders: true, minHeight: 22 },
         tooltip: {
           enabled: false,
-          external: hoverTooltipExternal(hoverId, 'above', () => reappHoverNote(pack)),
+          external: hoverTooltipExternal(hoverId, 'above', () => reappHoverNote(pack, kind)),
           filter: (item) => item.raw !== null && item.raw !== undefined && item.raw !== 0
         }
       },
