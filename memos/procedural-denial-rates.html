@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procedural denial rates — Diana Jensen Consulting</title>
+<meta name="description" content="Memorandum on SSI and all-application procedural denial rates, Los Angeles, and what a 25 percent rate would mean in four large counties.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --background: hsl(0 0% 100%);
+    --foreground: hsl(211 50% 15%);
+    --primary: #2C5985;
+    --secondary: #4BA5BA;
+    --accent: #FB7906;
+    --tertiary: #BA5D81;
+    --muted: #6A6A6A;
+    --border: hsl(210 20% 88%);
+    --radius: 0.5rem;
+    --page: #fafafa;
+    --callout: #f7fbfb;
+    --stem: #C4D6E4;
+    --grid: #ececec;
+    --ineligible: #6A6A6A;
+    --row: #E7F4F6;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--foreground);
+    font-family: Avenir, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 16.5px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sheet {
+    max-width: 880px;
+    margin: 28px auto 48px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    box-shadow: 0 1px 2px rgba(19, 40, 58, 0.04), 0 12px 32px rgba(19, 40, 58, 0.05);
+    padding: 36px 44px 40px;
+  }
+  .mast {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 3px solid var(--secondary);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .brand img { width: 42px; height: auto; display: block; }
+  .brand-name {
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--primary);
+    line-height: 1.15;
+  }
+  .brand-sub {
+    font-family: Montserrat, sans-serif;
+    font-weight: 400;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--secondary);
+    line-height: 1.2;
+    margin-top: 3px;
+  }
+  .mast-date {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.35;
+  }
+  .kicker {
+    font-family: Montserrat, sans-serif;
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 26px 0 8px;
+  }
+  h1 {
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 32px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--primary);
+    margin: 0 0 12px;
+  }
+  .dek {
+    margin: 0;
+    max-width: 42em;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--foreground);
+  }
+  h2 {
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--primary);
+    margin: 36px 0 12px;
+  }
+  h2::after {
+    content: "";
+    display: block;
+    width: 48px;
+    height: 3px;
+    margin-top: 8px;
+    background: var(--secondary);
+    border-radius: 2px;
+  }
+  p { margin: 0 0 14px; }
+  a { color: var(--secondary); text-underline-offset: 2px; }
+  a:hover { color: var(--primary); }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 18px 0 8px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    border-top: 4px solid var(--primary);
+    padding: 16px 18px 14px;
+  }
+  .card.ssi { border-top-color: var(--secondary); }
+  .card.approved { border-top-color: var(--secondary); }
+  .card.ineligible { border-top-color: var(--ineligible); }
+  .card-label {
+    margin: 0;
+    font-family: Montserrat, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .card-value {
+    margin: 4px 0 2px;
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 40px;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .card-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+  .callout {
+    margin: 16px 0 8px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--secondary);
+    border-radius: var(--radius);
+    background: var(--callout);
+  }
+  .callout p { margin: 0; font-size: 15.5px; line-height: 1.5; }
+  figure { margin: 22px 0 8px; }
+  .fig-title {
+    display: block;
+    font-family: Montserrat, sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--foreground);
+    letter-spacing: -0.01em;
+  }
+  .fig-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 10px 0 6px;
+    font-size: 12.5px;
+    color: var(--foreground);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch {
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .swatch.navy { background: var(--primary); }
+  .swatch.teal { background: var(--secondary); }
+  .swatch.grey { background: var(--ineligible); }
+  .swatch.line {
+    width: 18px;
+    height: 0;
+    border-radius: 0;
+    border-top: 2px dashed var(--primary);
+    background: transparent;
+  }
+  .swatch.line.teal { border-top-color: var(--secondary); }
+  .plot { overflow-x: auto; max-width: 100%; min-width: 0; }
+  svg.chart { display: block; width: 100%; height: auto; min-width: 720px; }
+  svg text {
+    font-family: Avenir, -apple-system, BlinkMacSystemFont, sans-serif;
+    fill: var(--foreground);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 16px;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  caption {
+    caption-side: bottom;
+    text-align: left;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+    padding-top: 8px;
+  }
+  th, td {
+    text-align: right;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: baseline;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    font-family: Montserrat, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 2px solid var(--primary);
+  }
+  tr.la td {
+    background: var(--row);
+    font-weight: 700;
+    color: var(--primary);
+  }
+  tr.total td {
+    font-weight: 700;
+    border-top: 2px solid var(--primary);
+    border-bottom: none;
+  }
+  .of { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+  tr.la .of { color: var(--primary); opacity: 0.75; }
+  .notes { margin-top: 8px; }
+  .notes h2 { margin-top: 28px; }
+  .notes ul { margin: 0 0 14px; padding-left: 1.15em; }
+  .notes li { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+  footer {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  footer p { margin: 0 0 4px; }
+  @media (max-width: 720px) {
+    .sheet { margin: 0; border: 0; border-radius: 0; padding: 22px 16px 32px; box-shadow: none; width: 100%; }
+    h1 { font-size: 26px; }
+    .cards { grid-template-columns: 1fr; }
+    .card-value { font-size: 34px; }
+    .mast { align-items: flex-start; flex-wrap: wrap; }
+    .mast-date { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; }
+    .sheet {
+      margin: 0;
+      max-width: none;
+      border: 0;
+      box-shadow: none;
+      padding: 0;
+    }
+    a { color: inherit; text-decoration: none; }
+    .cards, figure, .callout, tr, .card { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+  @page { margin: 0.7in; }
+</style>
+</head>
+<body>
+<article class="sheet">
+  <header class="mast">
+    <a class="brand" href="https://www.djconsults.com">
+      <img src="../assets/dj-logo.png" alt="">
+      <span>
+        <span class="brand-name">Diana Jensen</span>
+        <span class="brand-sub">Consulting</span>
+      </span>
+    </a>
+    <p class="mast-date">December 14, 2026</p>
+  </header>
+
+  <p class="kicker">Memorandum</p>
+  <h1>Procedural denial rates, SSI households, and four large counties</h1>
+  <p class="dek">Los Angeles is the county with a consistently low procedural denial rate for households with SSI income, and that advantage shows up in the rest of its application work by a similar margin. If Riverside, San Bernardino, San Diego, and Orange each came down to 25 percent, about 28,200 more households would be approved over a year.</p>
+
+  <h2>Los Angeles is lower on both rates</h2>
+  <p>From August 2025 through July 2026, leaving November out, Los Angeles procedurally denied 14.4 percent of SSI household applications (3,374 of 23,454). The rest of California was at 19.6 percent (11,709 of 59,644). Every usable month in Los Angeles fell between 11.8 and 16.0 percent. Every usable month in the rest of the state fell between 18.1 and 21.0 percent. Los Angeles stays under the rest of the state in every one of those months. The year before looked the same: 14.7 percent in Los Angeles, with months from 11.9 to 17.6, and 20.5 percent in the rest of the state, with months from 17.8 to 22.7.</p>
+  <p>Los Angeles is 28 percent of the state’s SSI household dispositions in this window, so the gap is a large county running lower every month. Among counties with a readable SSI series, it is the one whose weighted rate stays at or below 15 percent and whose highest month stays at or below 18 percent.</p>
+  <p>The same county is lower on all applications. On the months both sources cover, August 2025 through June 2026, still leaving November out, Los Angeles procedurally denied 22.4 percent of all applications and 14.3 percent of SSI household applications. The rest of California was at 26.7 percent and 19.5 percent. The all-applications gap is about 4 points. The SSI gap is about 5 points. The year before, all applications were 24.5 percent in Los Angeles and 30.0 percent in the rest of the state.</p>
+
+  <div class="cards">
+    <div class="card ssi">
+      <p class="card-label">SSI households, Los Angeles</p>
+      <p class="card-value">14.3%</p>
+      <p class="card-note">Rest of California 19.5%. August 2025–June 2026.</p>
+    </div>
+    <div class="card">
+      <p class="card-label">All applications, Los Angeles</p>
+      <p class="card-value">22.4%</p>
+      <p class="card-note">Rest of California 26.7%. Same months as the chart.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <p>Los Angeles sits left of the rest of the state on both dots, in every month of this window. Its SSI rate stays in a band below the rest of California.</p>
+  </div>
+
+  <figure>
+    <figcaption>
+      <span class="fig-title">Both rates, by county</span>
+      <span class="fig-sub">Right dot is all applications. Left dot is SSI households. Dashed lines are the rest of California. Counties with at least eight usable SSI months and 400 SSI dispositions.</span>
+    </figcaption>
+    <div class="legend">
+      <span><i class="swatch navy"></i>All applications</span>
+      <span><i class="swatch teal"></i>SSI households</span>
+      <span><i class="swatch line"></i>Rest of California, all applications, 26.7%</span>
+      <span><i class="swatch line teal"></i>Rest of California, SSI households, 19.5%</span>
+    </div>
+    <div class="plot">
+      <svg class="chart" viewBox="0 0 760 710" role="img" aria-labelledby="lollipopTitle lollipopDesc">
+        <title id="lollipopTitle">Procedural denial rates by county, all applications and SSI households</title>
+        <desc id="lollipopDesc">A lollipop chart of 19 counties, sorted by the all-applications rate. Los Angeles is highlighted. Its SSI rate is 14.3 percent and its all-applications rate is 22.4 percent, both below the rest of California.</desc>
+        <g stroke="#ececec" stroke-width="1">
+          <line x1="156" y1="22" x2="156" y2="659"/>
+          <line x1="268.2" y1="22" x2="268.2" y2="659"/>
+          <line x1="380.4" y1="22" x2="380.4" y2="659"/>
+          <line x1="492.7" y1="22" x2="492.7" y2="659"/>
+        </g>
+        <rect x="6" y="149" width="748" height="34" rx="6" fill="#E7F4F6"/>
+        <line x1="375.4" y1="22" x2="375.4" y2="659" stroke="#4BA5BA" stroke-width="1.25" stroke-dasharray="4 3"/>
+        <line x1="456.1" y1="22" x2="456.1" y2="659" stroke="#2C5985" stroke-width="1.25" stroke-dasharray="4 3"/>
+        <g fill="none" stroke="#C4D6E4" stroke-width="2.5" stroke-linecap="round">
+          <line x1="342.1" y1="30" x2="362.0" y2="30"/>
+          <line x1="321.4" y1="64" x2="378.6" y2="64"/>
+          <line x1="359.0" y1="98" x2="388.5" y2="98"/>
+          <line x1="350.5" y1="132" x2="399.9" y2="132"/>
+          <line x1="316.9" y1="166" x2="407.5" y2="166" stroke="#4BA5BA" stroke-opacity="0.55"/>
+          <line x1="384.2" y1="200" x2="417.0" y2="200"/>
+          <line x1="335.4" y1="234" x2="417.6" y2="234"/>
+          <line x1="359.6" y1="268" x2="420.8" y2="268"/>
+          <line x1="379.9" y1="302" x2="432.9" y2="302"/>
+          <line x1="403.0" y1="336" x2="436.7" y2="336"/>
+          <line x1="381.3" y1="370" x2="438.8" y2="370"/>
+          <line x1="392.1" y1="404" x2="461.3" y2="404"/>
+          <line x1="362.8" y1="438" x2="473.0" y2="438"/>
+          <line x1="363.2" y1="472" x2="479.4" y2="472"/>
+          <line x1="383.0" y1="506" x2="487.9" y2="506"/>
+          <line x1="405.2" y1="540" x2="490.0" y2="540"/>
+          <line x1="418.9" y1="574" x2="493.3" y2="574"/>
+          <line x1="400.6" y1="608" x2="508.4" y2="608"/>
+          <line x1="388.3" y1="642" x2="514.2" y2="642"/>
+        </g>
+        <g fill="#4BA5BA" stroke="#fff" stroke-width="1.5">
+          <circle cx="342.1" cy="30" r="5.5"><title>Imperial, SSI households, 16.6 percent, 103 of 621</title></circle>
+          <circle cx="321.4" cy="64" r="5.5"><title>Solano, SSI households, 14.7 percent, 89 of 604</title></circle>
+          <circle cx="359.0" cy="98" r="5.5"><title>Monterey, SSI households, 18.1 percent, 85 of 470</title></circle>
+          <circle cx="350.5" cy="132" r="5.5"><title>San Joaquin, SSI households, 17.3 percent, 248 of 1,431</title></circle>
+          <circle cx="316.9" cy="166" r="7" stroke-width="2"><title>Los Angeles, SSI households, 14.3 percent, 3,062 of 21,362</title></circle>
+          <circle cx="384.2" cy="200" r="5.5"><title>Sonoma, SSI households, 20.3 percent, 86 of 423</title></circle>
+          <circle cx="335.4" cy="234" r="5.5"><title>Santa Barbara, SSI households, 16.0 percent, 82 of 513</title></circle>
+          <circle cx="359.6" cy="268" r="5.5"><title>Fresno, SSI households, 18.1 percent, 575 of 3,170</title></circle>
+          <circle cx="379.9" cy="302" r="5.5"><title>Merced, SSI households, 19.9 percent, 155 of 777</title></circle>
+          <circle cx="403.0" cy="336" r="5.5"><title>Shasta, SSI households, 22.0 percent, 114 of 518</title></circle>
+          <circle cx="381.3" cy="370" r="5.5"><title>Sacramento, SSI households, 20.1 percent, 782 of 3,896</title></circle>
+          <circle cx="392.1" cy="404" r="5.5"><title>Kern, SSI households, 21.0 percent, 613 of 2,914</title></circle>
+          <circle cx="362.8" cy="438" r="5.5"><title>Contra Costa, SSI households, 18.4 percent, 235 of 1,275</title></circle>
+          <circle cx="363.2" cy="472" r="5.5"><title>Alameda, SSI households, 18.5 percent, 372 of 2,015</title></circle>
+          <circle cx="383.0" cy="506" r="5.5"><title>Orange, SSI households, 20.2 percent, 764 of 3,777</title></circle>
+          <circle cx="405.2" cy="540" r="5.5"><title>San Diego, SSI households, 22.2 percent, 1,219 of 5,489</title></circle>
+          <circle cx="418.9" cy="574" r="5.5"><title>San Bernardino, SSI households, 23.4 percent, 1,280 of 5,464</title></circle>
+          <circle cx="400.6" cy="608" r="5.5"><title>Ventura, SSI households, 21.8 percent, 228 of 1,046</title></circle>
+          <circle cx="388.3" cy="642" r="5.5"><title>Riverside, SSI households, 20.7 percent, 1,020 of 4,927</title></circle>
+        </g>
+        <g fill="#2C5985" stroke="#fff" stroke-width="1.5">
+          <circle cx="362.0" cy="30" r="5.5"><title>Imperial, all applications, 18.4 percent, 2,059 of 11,216</title></circle>
+          <circle cx="378.6" cy="64" r="5.5"><title>Solano, all applications, 19.8 percent, 3,725 of 18,776</title></circle>
+          <circle cx="388.5" cy="98" r="5.5"><title>Monterey, all applications, 20.7 percent, 4,402 of 21,246</title></circle>
+          <circle cx="399.9" cy="132" r="5.5"><title>San Joaquin, all applications, 21.7 percent, 7,764 of 35,725</title></circle>
+          <circle cx="407.5" cy="166" r="7" stroke-width="2"><title>Los Angeles, all applications, 22.4 percent, 104,205 of 464,890</title></circle>
+          <circle cx="417.0" cy="200" r="5.5"><title>Sonoma, all applications, 23.3 percent, 3,836 of 16,495</title></circle>
+          <circle cx="417.6" cy="234" r="5.5"><title>Santa Barbara, all applications, 23.3 percent, 5,414 of 23,221</title></circle>
+          <circle cx="420.8" cy="268" r="5.5"><title>Fresno, all applications, 23.6 percent, 15,642 of 66,291</title></circle>
+          <circle cx="432.9" cy="302" r="5.5"><title>Merced, all applications, 24.7 percent, 4,529 of 18,357</title></circle>
+          <circle cx="436.7" cy="336" r="5.5"><title>Shasta, all applications, 25.0 percent, 2,720 of 10,875</title></circle>
+          <circle cx="438.8" cy="370" r="5.5"><title>Sacramento, all applications, 25.2 percent, 20,305 of 80,575</title></circle>
+          <circle cx="461.3" cy="404" r="5.5"><title>Kern, all applications, 27.2 percent, 15,275 of 56,146</title></circle>
+          <circle cx="473.0" cy="438" r="5.5"><title>Contra Costa, all applications, 28.2 percent, 9,940 of 35,187</title></circle>
+          <circle cx="479.4" cy="472" r="5.5"><title>Alameda, all applications, 28.8 percent, 17,619 of 61,139</title></circle>
+          <circle cx="487.9" cy="506" r="5.5"><title>Orange, all applications, 29.6 percent, 31,578 of 106,783</title></circle>
+          <circle cx="490.0" cy="540" r="5.5"><title>San Diego, all applications, 29.8 percent, 48,286 of 162,249</title></circle>
+          <circle cx="493.3" cy="574" r="5.5"><title>San Bernardino, all applications, 30.1 percent, 32,916 of 109,517</title></circle>
+          <circle cx="508.4" cy="608" r="5.5"><title>Ventura, all applications, 31.4 percent, 8,783 of 27,966</title></circle>
+          <circle cx="514.2" cy="642" r="5.5"><title>Riverside, all applications, 31.9 percent, 40,823 of 127,883</title></circle>
+        </g>
+        <g font-size="13" text-anchor="end" dominant-baseline="middle">
+          <text x="146" y="30">Imperial</text>
+          <text x="146" y="64">Solano</text>
+          <text x="146" y="98">Monterey</text>
+          <text x="146" y="132">San Joaquin</text>
+          <text x="146" y="166" font-family="Montserrat, sans-serif" font-weight="700" fill="#2C5985">Los Angeles</text>
+          <text x="146" y="200">Sonoma</text>
+          <text x="146" y="234">Santa Barbara</text>
+          <text x="146" y="268">Fresno</text>
+          <text x="146" y="302">Merced</text>
+          <text x="146" y="336">Shasta</text>
+          <text x="146" y="370">Sacramento</text>
+          <text x="146" y="404">Kern</text>
+          <text x="146" y="438">Contra Costa</text>
+          <text x="146" y="472">Alameda</text>
+          <text x="146" y="506">Orange</text>
+          <text x="146" y="540">San Diego</text>
+          <text x="146" y="574">San Bernardino</text>
+          <text x="146" y="608">Ventura</text>
+          <text x="146" y="642">Riverside</text>
+        </g>
+        <g font-size="10" font-weight="700" fill="#6A6A6A" letter-spacing="0.06em">
+          <text x="612" y="14" text-anchor="end">SSI</text>
+          <text x="668" y="14" text-anchor="end">ALL</text>
+        </g>
+        <g font-size="12" text-anchor="end" dominant-baseline="middle" font-variant-numeric="tabular-nums">
+          <text x="612" y="30" fill="#1B6574">16.6%</text><text x="668" y="30">18.4%</text>
+          <text x="612" y="64" fill="#1B6574">14.7%</text><text x="668" y="64">19.8%</text>
+          <text x="612" y="98" fill="#1B6574">18.1%</text><text x="668" y="98">20.7%</text>
+          <text x="612" y="132" fill="#1B6574">17.3%</text><text x="668" y="132">21.7%</text>
+          <text x="612" y="166" fill="#2C5985" font-family="Montserrat, sans-serif" font-weight="700">14.3%</text><text x="668" y="166" fill="#2C5985" font-family="Montserrat, sans-serif" font-weight="700">22.4%</text>
+          <text x="612" y="200" fill="#1B6574">20.3%</text><text x="668" y="200">23.3%</text>
+          <text x="612" y="234" fill="#1B6574">16.0%</text><text x="668" y="234">23.3%</text>
+          <text x="612" y="268" fill="#1B6574">18.1%</text><text x="668" y="268">23.6%</text>
+          <text x="612" y="302" fill="#1B6574">19.9%</text><text x="668" y="302">24.7%</text>
+          <text x="612" y="336" fill="#1B6574">22.0%</text><text x="668" y="336">25.0%</text>
+          <text x="612" y="370" fill="#1B6574">20.1%</text><text x="668" y="370">25.2%</text>
+          <text x="612" y="404" fill="#1B6574">21.0%</text><text x="668" y="404">27.2%</text>
+          <text x="612" y="438" fill="#1B6574">18.4%</text><text x="668" y="438">28.2%</text>
+          <text x="612" y="472" fill="#1B6574">18.5%</text><text x="668" y="472">28.8%</text>
+          <text x="612" y="506" fill="#1B6574">20.2%</text><text x="668" y="506">29.6%</text>
+          <text x="612" y="540" fill="#1B6574">22.2%</text><text x="668" y="540">29.8%</text>
+          <text x="612" y="574" fill="#1B6574">23.4%</text><text x="668" y="574">30.1%</text>
+          <text x="612" y="608" fill="#1B6574">21.8%</text><text x="668" y="608">31.4%</text>
+          <text x="612" y="642" fill="#1B6574">20.7%</text><text x="668" y="642">31.9%</text>
+        </g>
+        <line x1="156" y1="672" x2="560" y2="672" stroke="#e2e4e9"/>
+        <g font-size="11" fill="#6A6A6A" text-anchor="middle">
+          <text x="156" y="688">0%</text>
+          <text x="268.2" y="688">10%</text>
+          <text x="380.4" y="688">20%</text>
+          <text x="492.7" y="688">30%</text>
+          <text x="358" y="706">Procedural denial rate</text>
+        </g>
+      </svg>
+    </div>
+  </figure>
+
+  <p>SSI households are 4.6 percent of Los Angeles dispositions in this window, and 2.9 percent of its procedural denials. Giving Los Angeles the rest of the state’s SSI rate would move the all-applications rate from 22.4 percent to 22.7 percent. The lower all-applications rate is the rest of the caseload.</p>
+  <p>Approvals are where the counties differ. On all applications, Los Angeles approved 63.7 percent and the rest of the state 57.0 percent. Ineligible shares are 10.5 and 10.7 percent. On SSI households, over the longer window through July, Los Angeles approved 73.2 percent and the rest of the state 66.5 percent, with ineligible shares of 12.0 and 13.0 percent.</p>
+  <p>A low all-applications rate can still come with a wide SSI range. Imperial is the lowest on all applications in the chart, at 18.4 percent, and its SSI months run from about 7 to 25 percent. Solano is low on both and still swings on SSI, from about 10 to 20 percent. Los Angeles is the county whose SSI months stay in a tight band below the rest of the state.</p>
+
+  <table>
+    <caption>August 2025–June 2026, November left out. Counts are procedural denials of applications disposed. Dashed lines in the chart are the rest of California, 26.7 percent and 19.5 percent, which includes counties too small to show here.</caption>
+    <thead>
+      <tr>
+        <th>County</th>
+        <th>All applications</th>
+        <th>SSI households</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Imperial</td><td>18.4%<span class="of">2,059 of 11,216</span></td><td>16.6%<span class="of">103 of 621</span></td></tr>
+      <tr><td>Solano</td><td>19.8%<span class="of">3,725 of 18,776</span></td><td>14.7%<span class="of">89 of 604</span></td></tr>
+      <tr><td>Monterey</td><td>20.7%<span class="of">4,402 of 21,246</span></td><td>18.1%<span class="of">85 of 470</span></td></tr>
+      <tr><td>San Joaquin</td><td>21.7%<span class="of">7,764 of 35,725</span></td><td>17.3%<span class="of">248 of 1,431</span></td></tr>
+      <tr class="la"><td>Los Angeles</td><td>22.4%<span class="of">104,205 of 464,890</span></td><td>14.3%<span class="of">3,062 of 21,362</span></td></tr>
+      <tr><td>Sonoma</td><td>23.3%<span class="of">3,836 of 16,495</span></td><td>20.3%<span class="of">86 of 423</span></td></tr>
+      <tr><td>Santa Barbara</td><td>23.3%<span class="of">5,414 of 23,221</span></td><td>16.0%<span class="of">82 of 513</span></td></tr>
+      <tr><td>Fresno</td><td>23.6%<span class="of">15,642 of 66,291</span></td><td>18.1%<span class="of">575 of 3,170</span></td></tr>
+      <tr><td>Merced</td><td>24.7%<span class="of">4,529 of 18,357</span></td><td>19.9%<span class="of">155 of 777</span></td></tr>
+      <tr><td>Shasta</td><td>25.0%<span class="of">2,720 of 10,875</span></td><td>22.0%<span class="of">114 of 518</span></td></tr>
+      <tr><td>Sacramento</td><td>25.2%<span class="of">20,305 of 80,575</span></td><td>20.1%<span class="of">782 of 3,896</span></td></tr>
+      <tr><td>Kern</td><td>27.2%<span class="of">15,275 of 56,146</span></td><td>21.0%<span class="of">613 of 2,914</span></td></tr>
+      <tr><td>Contra Costa</td><td>28.2%<span class="of">9,940 of 35,187</span></td><td>18.4%<span class="of">235 of 1,275</span></td></tr>
+      <tr><td>Alameda</td><td>28.8%<span class="of">17,619 of 61,139</span></td><td>18.5%<span class="of">372 of 2,015</span></td></tr>
+      <tr><td>Orange</td><td>29.6%<span class="of">31,578 of 106,783</span></td><td>20.2%<span class="of">764 of 3,777</span></td></tr>
+      <tr><td>San Diego</td><td>29.8%<span class="of">48,286 of 162,249</span></td><td>22.2%<span class="of">1,219 of 5,489</span></td></tr>
+      <tr><td>San Bernardino</td><td>30.1%<span class="of">32,916 of 109,517</span></td><td>23.4%<span class="of">1,280 of 5,464</span></td></tr>
+      <tr><td>Ventura</td><td>31.4%<span class="of">8,783 of 27,966</span></td><td>21.8%<span class="of">228 of 1,046</span></td></tr>
+      <tr><td>Riverside</td><td>31.9%<span class="of">40,823 of 127,883</span></td><td>20.7%<span class="of">1,020 of 4,927</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>If four large counties reached 25 percent</h2>
+  <p>Over July 2025 through June 2026, the statewide procedural rate on all applications was 26.0 percent (542,703 of 2,086,244). Riverside (32.2 percent), San Bernardino (30.4), San Diego (30.1), and Orange (30.0) are four of the six largest caseloads, and all four sit well above 25 percent. Los Angeles, the largest, is at 22.8 percent for that full year, already under the 25 percent line. Sacramento, the other county in that size group, is at 25.8 percent and would add about 670 approvals on the same rule.</p>
+  <p>The 22.8 percent for Los Angeles is the full July-to-June year, including November. The chart above stops in June and leaves November out, which is why Los Angeles reads 22.4 percent there.</p>
+  <p>For each county, the applications above a 25 percent procedural rate are split the way that county already finishes cases: approved, or found ineligible. That share is approvals divided by approvals plus ineligible denials. It is 85 percent in Riverside, 84 percent in San Bernardino, 83 percent in Orange, and 79 percent in San Diego.</p>
+
+  <div class="cards">
+    <div class="card approved">
+      <p class="card-label">Additional households approved</p>
+      <p class="card-value">28,200</p>
+      <p class="card-note">Over the year, about 2,350 a month. Rounded from 28,171.</p>
+    </div>
+    <div class="card ineligible">
+      <p class="card-label">Found ineligible instead</p>
+      <p class="card-value">5,900</p>
+      <p class="card-note">The rest of the 34,100 applications that would shift. Rounded from 5,915.</p>
+    </div>
+  </div>
+
+  <figure>
+    <figcaption>
+      <span class="fig-title">Applications above a 25% procedural rate</span>
+      <span class="fig-sub">Split the way each county already finishes cases. July 2025–June 2026. Counties ordered by how many applications sit above 25 percent.</span>
+    </figcaption>
+    <div class="legend">
+      <span><i class="swatch teal"></i>Would be approved</span>
+      <span><i class="swatch grey"></i>Found ineligible</span>
+    </div>
+    <div class="plot">
+      <svg class="chart" viewBox="0 0 840 330" role="img" aria-labelledby="barTitle barDesc">
+        <title id="barTitle">Applications that would shift if four large counties reached a 25 percent procedural rate</title>
+        <desc id="barDesc">Horizontal bars for Riverside, San Diego, San Bernardino, and Orange. Teal is households that would be approved. Grey is households that would be found ineligible. Riverside is the longest bar, 9,234 approved and 1,634 ineligible.</desc>
+        <g stroke="#ececec" stroke-width="1">
+          <line x1="168" y1="16" x2="168" y2="252"/>
+          <line x1="321.3" y1="16" x2="321.3" y2="252"/>
+          <line x1="474.7" y1="16" x2="474.7" y2="252"/>
+          <line x1="628" y1="16" x2="628" y2="252"/>
+        </g>
+        <g>
+          <rect x="168" y="28" width="354" height="26" fill="#4BA5BA"/>
+          <rect x="522" y="28" width="62.6" height="26" fill="#6A6A6A"/>
+          <rect x="168" y="92" width="299.4" height="26" fill="#4BA5BA"/>
+          <rect x="467.4" y="92" width="80.5" height="26" fill="#6A6A6A"/>
+          <rect x="168" y="156" width="225.9" height="26" fill="#4BA5BA"/>
+          <rect x="393.9" y="156" width="42.7" height="26" fill="#6A6A6A"/>
+          <rect x="168" y="220" width="200.6" height="26" fill="#4BA5BA"/>
+          <rect x="368.6" y="220" width="40.9" height="26" fill="#6A6A6A"/>
+        </g>
+        <g font-size="13" text-anchor="end">
+          <text x="156" y="38">Riverside</text>
+          <text x="156" y="56" font-size="11" fill="#6A6A6A">32.2%</text>
+          <text x="156" y="102">San Diego</text>
+          <text x="156" y="120" font-size="11" fill="#6A6A6A">30.1%</text>
+          <text x="156" y="166">San Bernardino</text>
+          <text x="156" y="184" font-size="11" fill="#6A6A6A">30.4%</text>
+          <text x="156" y="230">Orange</text>
+          <text x="156" y="248" font-size="11" fill="#6A6A6A">30.0%</text>
+        </g>
+        <g font-size="13" font-weight="700" text-anchor="end">
+          <text x="736" y="46" fill="#2C5985">9,234</text>
+          <text x="808" y="46" fill="#6A6A6A" font-weight="600">1,634</text>
+          <text x="736" y="110" fill="#2C5985">7,810</text>
+          <text x="808" y="110" fill="#6A6A6A" font-weight="600">2,101</text>
+          <text x="736" y="174" fill="#2C5985">5,894</text>
+          <text x="808" y="174" fill="#6A6A6A" font-weight="600">1,114</text>
+          <text x="736" y="238" fill="#2C5985">5,233</text>
+          <text x="808" y="238" fill="#6A6A6A" font-weight="600">1,066</text>
+        </g>
+        <g font-size="10" font-weight="700" fill="#6A6A6A" letter-spacing="0.04em">
+          <text x="736" y="16" text-anchor="end">APPROVED</text>
+          <text x="808" y="16" text-anchor="end">INELIGIBLE</text>
+        </g>
+        <line x1="168" y1="258" x2="628" y2="258" stroke="#e2e4e9"/>
+        <g font-size="11" fill="#6A6A6A" text-anchor="middle">
+          <text x="168" y="274">0</text>
+          <text x="321.3" y="274">4,000</text>
+          <text x="474.7" y="274">8,000</text>
+          <text x="628" y="274">12,000</text>
+          <text x="398" y="298">Applications over the year</text>
+        </g>
+      </svg>
+    </div>
+  </figure>
+
+  <table>
+    <caption>Exact counts behind the rounded cards. Merit approval shares: Riverside 85 percent, San Bernardino 84 percent, Orange 83 percent, San Diego 79 percent.</caption>
+    <thead>
+      <tr>
+        <th>County</th>
+        <th>Procedural rate</th>
+        <th>Above 25%</th>
+        <th>Would be approved</th>
+        <th>Found ineligible</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Riverside</td><td>32.2%</td><td>10,868</td><td>9,234</td><td>1,634</td></tr>
+      <tr><td>San Diego</td><td>30.1%</td><td>9,911</td><td>7,810</td><td>2,101</td></tr>
+      <tr><td>San Bernardino</td><td>30.4%</td><td>7,008</td><td>5,894</td><td>1,114</td></tr>
+      <tr><td>Orange</td><td>30.0%</td><td>6,299</td><td>5,233</td><td>1,066</td></tr>
+      <tr class="total"><td>Four counties</td><td></td><td>34,086</td><td>28,171</td><td>5,915</td></tr>
+    </tbody>
+  </table>
+
+  <p>The statewide procedural rate would move from 26.0 percent to 24.4 percent. If the newly approved households stayed for six months, the added caseload would be about 14,100 households and about 24,100 people, using each county’s July 2026 household size. That is about 1.8 percent of the four counties’ caseload, and about 0.5 percent of households statewide. At the July 2026 statewide issuance of $319 per household, monthly benefits on that stock are about $4.5 million.</p>
+  <p>Splitting the same applications half approved and half ineligible comes to about 17,000 additional approvals. That reading fits if people denied procedurally are less likely to qualify than people who already received a decision on the merits. Some of these households would have reapplied later, so part of either gain is earlier enrollment.</p>
+  <p>Ventura, Alameda, Contra Costa, and Kern are the next large counties above 25 percent. The same rule would add about 7,100 approvals there. Across every county above 25 percent, additional approvals are about 37,700. These four are about three quarters of that.</p>
+
+  <section class="notes">
+    <h2>Notes</h2>
+    <ul>
+      <li>All-applications rate: CF296 procedural denials divided by applications disposed (approved, withdrawn, ineligible, and procedural). CF296 (ACL 22-85).</li>
+      <li>SSI household rate: procedural denials divided by SSI household applications disposed, from the CDSS Data Dashboard Monthly tab. A month is included when the ineligible and procedural counts account for the denials, with a leftover within 5 percent of denials. Starred cells are left blank.</li>
+      <li>November 2025 is left out of the SSI rates. That month the ineligible count is essentially zero while procedural denials are filled in. The full SSI year in the opening section runs August 2025 through July 2026. The comparison chart ends in June 2026, the latest CF296 month in this pack.</li>
+      <li>The 25 percent scenario uses the full CF296 year, July 2025 through June 2026, including November. Leaving November out, additional approvals in the four counties are about 24,800, and the statewide rate would be 24.2 percent.</li>
+      <li>Household size is the county’s July 2026 persons per household. Dollars use statewide issuance per household that month. The six-month stay is an assumption about how long a new approval remains on aid.</li>
+      <li>Data sources last refreshed December 1, 2026. The SSI outcome recipe and the six-month assumption are in the data dictionary, under SSI application outcomes and Impact Estimator Methodology.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>Prepared from the CalFresh Data Explorer. Sources: CDSS Data Dashboard, Monthly tab, and CF296 (ACL 22-85).</p>
+    <p><a href="https://www.djconsults.com">djconsults.com</a></p>
+  </footer>
+</article>
+</body>
+</html>
