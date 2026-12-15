@@ -124,11 +124,8 @@
       const reset = document.getElementById(el.id + 'Reset');
       if (reset) reset.hidden = !custom;
       const isTitle = el.classList.contains('brief-block-title');
-      const btn = isTitle
-        ? (el.nextElementSibling && el.nextElementSibling.classList.contains('chart-download')
-          ? el.nextElementSibling
-          : el.parentElement.querySelector('.chart-download'))
-        : null;
+      const root = el.closest('.brief-block') || el.parentElement;
+      const btn = isTitle && root && root.querySelector('.chart-download');
       if (btn && btn._spec) btn._spec.title = el.textContent.trim();
     });
     const reset = document.getElementById(el.id + 'Reset');
@@ -137,8 +134,11 @@
         el.dataset.custom = '';
         el.textContent = el.dataset.suggested || '';
         reset.hidden = true;
-        const btn = el.parentElement.querySelector('.chart-download');
-        if (btn && btn._spec) btn._spec.title = el.textContent.trim();
+        if (el.classList.contains('brief-block-title')) {
+          const root = el.closest('.brief-block') || el.parentElement;
+          const btn = root && root.querySelector('.chart-download');
+          if (btn && btn._spec) btn._spec.title = el.textContent.trim();
+        }
       });
     }
   }
@@ -491,7 +491,8 @@
     const refreshed = typeof DATA_REFRESHED_LABEL === 'string' && DATA_REFRESHED_LABEL
       ? ' Data sources last refreshed ' + DATA_REFRESHED_LABEL + '.'
       : '';
-    const here = location.origin + location.pathname;
+    const path = location.pathname === '/index.html' ? '/' : location.pathname;
+    const here = 'https://calfresh-data.djconsults.com' + (path === '/' ? '/' : path);
     document.getElementById('briefFooter').innerHTML =
       '<p>Sources: ' + (bits.join('; ') || 'CDSS') + '.' + refreshed + '</p>' +
       '<p>Designed by Diana Jensen. <a href="' + here + '">CalFresh Data Explorer</a>. <a href="https://www.djconsults.com">djconsults.com</a></p>';

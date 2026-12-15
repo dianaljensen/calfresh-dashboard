@@ -63,13 +63,34 @@ function seriesShape (series, spec) {
 }
 
 const dataLabels = spec => !spec.dataLabels ? '' :
-  '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/>' +
+  '<c:dLbls>' +
+  `<c:numFmt formatCode="${escapeXml(spec.numberFormat || 'General')}" sourceLinked="0"/>` +
+  '<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/>' +
   '<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>'
 
-const seriesName = series =>
-  series.nameRef ? `<c:tx><c:strRef><c:f>${escapeXml(series.nameRef)}</c:f></c:strRef></c:tx>`
-    : series.name ? `<c:tx><c:v>${escapeXml(series.name)}</c:v></c:tx>`
-      : ''
+function strCache (values) {
+  const list = values || []
+  const pts = list.map((v, i) => (v == null || v === '') ? ''
+    : `<c:pt idx="${i}"><c:v>${escapeXml(String(v))}</c:v></c:pt>`).join('')
+  return `<c:strCache><c:ptCount val="${list.length}"/>${pts}</c:strCache>`
+}
+
+function numCache (values, format) {
+  const list = values || []
+  const pts = list.map((v, i) => (typeof v === 'number' && Number.isFinite(v))
+    ? `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>` : '').join('')
+  return `<c:numCache><c:formatCode>${escapeXml(format || 'General')}</c:formatCode>` +
+    `<c:ptCount val="${list.length}"/>${pts}</c:numCache>`
+}
+
+const seriesName = series => {
+  if (series.legendName) return `<c:tx><c:v>${escapeXml(series.legendName)}</c:v></c:tx>`
+  if (series.nameRef) {
+    const cache = series.name ? strCache([series.name]) : ''
+    return `<c:tx><c:strRef><c:f>${escapeXml(series.nameRef)}</c:f>${cache}</c:strRef></c:tx>`
+  }
+  return series.name ? `<c:tx><c:v>${escapeXml(series.name)}</c:v></c:tx>` : ''
+}
 
 function renderSeries (series, index, spec) {
   const head = `<c:ser><c:idx val="${index}"/><c:order val="${index}"/>` +
@@ -82,29 +103,63 @@ function renderSeries (series, index, spec) {
       '<c:smooth val="0"/></c:ser>'
   }
 
-  const categories = spec.categories
-    ? `<c:cat><c:strRef><c:f>${escapeXml(spec.categories)}</c:f></c:strRef></c:cat>` : ''
+  const categories = categoryXml(spec)
+  const labels = series.pointLabel ? pointLabelXml(series) : dataLabels(spec)
   const tail = spec.type === 'line' ? '<c:smooth val="0"/>' : ''
-  return head + dataLabels(spec) + categories +
-    `<c:val><c:numRef><c:f>${escapeXml(series.ref)}</c:f></c:numRef></c:val>` + tail + '</c:ser>'
+  const cache = Array.isArray(series.values) ? numCache(series.values, spec.numberFormat) : ''
+  return head + labels + categories +
+    `<c:val><c:numRef><c:f>${escapeXml(series.ref)}</c:f>${cache}</c:numRef></c:val>` + tail + '</c:ser>'
 }
 
-const categoryAxis = spec =>
-  `<c:catAx><c:axId val="${CAT_AX}"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
+// One custom label on the first point of a group line.
+function pointLabelXml (series) {
+  const label = series.pointLabel
+  if (!label || label.text == null) return ''
+  const run = 'sz="900"><a:solidFill><a:srgbClr val="1F2430"/></a:solidFill><a:latin typeface="Calibri"/>'
+  return '<c:dLbls>' +
+    `<c:dLbl><c:idx val="${label.index}"/>` +
+    '<c:layout><c:manualLayout><c:xMode val="factor"/><c:yMode val="factor"/>' +
+    '<c:x val="0.045"/><c:y val="-0.07"/></c:manualLayout></c:layout>' +
+    '<c:tx><c:rich><a:bodyPr/><a:lstStyle/>' +
+    `<a:p><a:pPr><a:defRPr ${run}</a:defRPr></a:pPr>` +
+    `<a:r><a:rPr lang="en-US" ${run}</a:rPr><a:t>${escapeXml(label.text)}</a:t></a:r></a:p>` +
+    '</c:rich></c:tx>' +
+    '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>' +
+    '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>' +
+    '<c:showSerName val="0"/><c:showPercent val="0"/>' +
+    '<c:dLblPos val="t"/></c:dLbl>' +
+    '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>' +
+    '<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/>' +
+    '</c:dLbls>'
+}
+
+function categoryXml (spec) {
+  if (!spec.categories) return ''
+  const cache = Array.isArray(spec.categoryLabels) ? strCache(spec.categoryLabels) : ''
+  return `<c:cat><c:strRef><c:f>${escapeXml(spec.categories)}</c:f>${cache}</c:strRef></c:cat>`
+}
+
+const categoryAxis = spec => {
+  // nextTo sits on the axis. When the axis is the zero line, that covers
+  // negative values. low parks the labels under the plot instead.
+  const lblPos = spec.tickLblPos === 'low' ? 'low' : 'nextTo'
+  return `<c:catAx><c:axId val="${CAT_AX}"/><c:scaling><c:orientation val="minMax"/></c:scaling>` +
   `<c:delete val="0"/><c:axPos val="b"/>${richText('title', spec.xTitle)}` +
-  '<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>' +
+  `<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="${lblPos}"/>` +
   `<c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="${AXIS}"/></a:solidFill></a:ln></c:spPr>` +
   AXIS_TX +
-  `<c:crossAx val="${VAL_AX}"/><c:crosses val="autoZero"/><c:auto val="1"/>` +
+  `<c:crossAx val="${VAL_AX}"/><c:crosses val="min"/><c:auto val="1"/>` +
   '<c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'
+}
 
 const valueAxis = (spec, axId = VAL_AX, crossAx = CAT_AX) => {
   const min = spec.yMin === 0 ? '<c:min val="0"/>' : ''
+  const max = spec.yMax != null ? `<c:max val="${spec.yMax}"/>` : ''
   const between = spec.type === 'line' ? 'midCat' : 'between'
   const grid = spec.gridlines === false ? '' :
     '<c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="' + GRID +
     '"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>'
-  return `<c:valAx><c:axId val="${axId}"/><c:scaling><c:orientation val="minMax"/>${min}</c:scaling>` +
+  return `<c:valAx><c:axId val="${axId}"/><c:scaling><c:orientation val="minMax"/>${min}${max}</c:scaling>` +
     `<c:delete val="0"/><c:axPos val="l"/>` + grid +
     richText('title', spec.yTitle) +
     `<c:numFmt formatCode="${escapeXml(spec.numberFormat || 'General')}" sourceLinked="0"/>` +
@@ -155,11 +210,23 @@ function plotArea (spec) {
 
     default: {
       const horizontal = spec.type === 'bar' && spec.horizontal !== false && spec.horizontal
-      return `<c:barChart><c:barDir val="${horizontal ? 'bar' : 'col'}"/>` +
-        `<c:grouping val="${spec.stacked ? 'stacked' : 'clustered'}"/><c:varyColors val="0"/>` +
-        `${series}<c:gapWidth val="${spec.gapWidth == null ? 70 : spec.gapWidth}"/>` +
-        (spec.stacked ? '<c:overlap val="100"/>' : '') + axisIds + '</c:barChart>' +
-        categoryAxis(spec) + valueAxis(spec)
+      const lines = []
+      const bars = []
+      spec.series.forEach((s, i) => (s.asLine ? lines : bars).push({ s, i }))
+      const barSeries = bars.map(({ s, i }) => renderSeries(s, i, spec)).join('')
+      const lineSeries = lines.map(({ s, i }) => renderSeries(s, i, { ...spec, type: 'line' })).join('')
+      const overlap = spec.stacked || spec.overlap
+        ? `<c:overlap val="${spec.overlap || 100}"/>` : ''
+      const barChart = bars.length
+        ? `<c:barChart><c:barDir val="${horizontal ? 'bar' : 'col'}"/>` +
+          `<c:grouping val="${spec.stacked ? 'stacked' : 'clustered'}"/><c:varyColors val="0"/>` +
+          `${barSeries}<c:gapWidth val="${spec.gapWidth == null ? 70 : spec.gapWidth}"/>` +
+          overlap + axisIds + '</c:barChart>'
+        : ''
+      const lineChart = lines.length
+        ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${lineSeries}${axisIds}</c:lineChart>`
+        : ''
+      return barChart + lineChart + categoryAxis(spec) + valueAxis(spec)
     }
   }
 }
@@ -187,10 +254,12 @@ function validateSpec (spec) {
 function legendXml (spec) {
   if (spec.legend === false) return ''
   const pos = typeof spec.legend === 'string' ? spec.legend : 'b'
-  return `<c:legend><c:legendPos val="${pos}"/><c:overlay val="0"/>` +
-    '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr ' +
-    latin(900, MUTED, false) + '</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>' +
-    '</c:legend>'
+  const hidden = (spec.series || []).map((series, i) => series.legendSkip
+    ? `<c:legendEntry><c:idx val="${i}"/><c:delete val="1"/></c:legendEntry>`
+    : '').join('')
+  // A text style on the legend makes Excel drop hidden entries. The default
+  // legend font is already Calibri.
+  return `<c:legend><c:legendPos val="${pos}"/>${hidden}<c:overlay val="0"/></c:legend>`
 }
 
 function chartXml (rawSpec) {

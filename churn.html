@@ -5,13 +5,13 @@
 <title>Churn — CalFresh Data Explorer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
-<script src="data.js"></script>
-<script src="download.js?v=20261201c"></script>
+<script src="data.js?v=20261209"></script>
+<script src="download.js?v=20261215e"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="quirk.css">
-<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="views.css?v=20261209">
 <style>
   :root {
     --ink: #1f2430;
@@ -289,6 +289,9 @@
   .churn-callout-note { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.45; }
   .churn-callout-note + .churn-callout-note { margin-top: 8px; }
   .groupby-control { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .groupby-control[hidden], .pool-window[hidden] { display: none !important; }
+  .pool-bound { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); }
+  .pool-bound select { font: inherit; }
   .groupby-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
   .groupby-control select {
     font-size: 12px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
@@ -448,7 +451,7 @@
     body { background: #fff; }
     .card.link-a, .card.link-b, .card.link-c { background: #fff !important; }
     .card, .section-controls { box-shadow: none; position: static; }
-    .range-slider, .range-btn, .range-hint, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog, .site-nav-tour { display: none; }
+    .range-slider, .range-btn, .range-hint, .pool-window, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog, .site-nav-tour { display: none; }
     .shared-filters { display: flex !important; border-top: 0; padding-top: 0; }
     .filter-group.multi select { min-height: auto; }
   }
@@ -490,7 +493,7 @@
     <a class="site-nav-tour" href="brief.html">Make a county one-pager</a>
     </div>
     <h1>Churn</h1>
-    <p class="page-lead">What happens when a recertification or SAR 7 is due, and how often people who were recently on CalFresh apply again.</p>
+    <p class="page-lead">What happens when an eligible household is unsuccessful at completing their recertification or SAR 7, and has to apply all over again in the following months.</p>
     <p class="sub">This is a working prototype I developed for the love of the data visualization game.<br>All data is from public sources, hopefully a little easier to explore now.<br>Send me suggestions or corrections at <button type="button" class="copy-email" data-email="diana@djconsults.com" title="Copy email address" aria-label="Copy diana@djconsults.com">diana@djconsults.com</button>.<span class="copy-email-status" aria-live="polite"></span></p>
   </header>
 
@@ -535,7 +538,7 @@
       </div>
     <div class="due-block" id="dueBlock" data-clock="both">
     <div class="due-plots">
-      <div class="chart-plot plot-combined">
+      <div class="chart-plot plot-combined" data-download-sets="churn-due">
         <h3 class="chart-plot-title">
           <span class="chart-plot-metric">Recertification &amp; SAR 7 Outcomes</span>
           <span class="chart-plot-place snapshot-place">California</span>
@@ -544,7 +547,7 @@
         <div class="chart-hover" id="combinedHover" aria-live="polite"></div>
         <div class="chart-holder"><canvas id="combinedChart" aria-hidden="true"></canvas></div>
       </div>
-      <div class="chart-plot plot-recert">
+      <div class="chart-plot plot-recert" data-download-sets="churn-due">
         <h3 class="chart-plot-title">
           <span class="chart-plot-metric">Recertification Outcomes</span>
           <span class="chart-plot-place snapshot-place">California</span>
@@ -553,7 +556,7 @@
         <div class="chart-hover" id="recertHover" aria-live="polite"></div>
         <div class="chart-holder"><canvas id="recertChart" aria-hidden="true"></canvas></div>
       </div>
-      <div class="chart-plot plot-sar7">
+      <div class="chart-plot plot-sar7" data-download-sets="churn-due">
         <h3 class="chart-plot-title">
           <span class="chart-plot-metric">SAR 7 Outcomes</span>
           <span class="chart-plot-place snapshot-place">California</span>
@@ -572,7 +575,7 @@
         </button>
       </div>
       <div class="due-plots reapp-fold" id="reappOutcomesFold">
-        <div class="chart-plot nested-plot plot-combined">
+        <div class="chart-plot nested-plot plot-combined" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification &amp; SAR 7">Recertification &amp; SAR 7 · California</span>
@@ -581,7 +584,7 @@
           <div class="chart-hover" id="combinedReappHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="combinedReappChart" aria-hidden="true"></canvas></div>
         </div>
-        <div class="chart-plot nested-plot plot-recert">
+        <div class="chart-plot nested-plot plot-recert" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification">Recertification · California</span>
@@ -590,7 +593,7 @@
           <div class="chart-hover" id="recertReappHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="recertReappChart" aria-hidden="true"></canvas></div>
         </div>
-        <div class="chart-plot nested-plot plot-sar7">
+        <div class="chart-plot nested-plot plot-sar7" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Reapplication Outcomes</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="SAR 7">SAR 7 · California</span>
@@ -611,7 +614,7 @@
         </div>
       </div>
       <div class="due-plots reapp-fold" id="reappTimeFold" hidden>
-        <div class="chart-plot nested-plot plot-combined">
+        <div class="chart-plot nested-plot plot-combined" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Time to reapply</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification &amp; SAR 7">Recertification &amp; SAR 7 · California</span>
@@ -620,7 +623,7 @@
           <div class="chart-hover" id="combinedTimeHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="combinedTimeChart" aria-hidden="true"></canvas></div>
         </div>
-        <div class="chart-plot nested-plot plot-recert">
+        <div class="chart-plot nested-plot plot-recert" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Time to reapply</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="Recertification">Recertification · California</span>
@@ -629,7 +632,7 @@
           <div class="chart-hover" id="recertTimeHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="recertTimeChart" aria-hidden="true"></canvas></div>
         </div>
-        <div class="chart-plot nested-plot plot-sar7">
+        <div class="chart-plot nested-plot plot-sar7" data-download-sets="churn-due">
           <h3 class="chart-plot-title">
             <span class="chart-plot-metric">Time to reapply</span>
             <span class="chart-plot-place snapshot-place" data-place-prefix="SAR 7">SAR 7 · California</span>
@@ -650,7 +653,7 @@
         </span>
       </div>
       <div id="lostFold" hidden>
-        <aside class="churn-callout" id="lostCallout" data-clock="both" aria-label="Estimated Lost Benefits for this Report-Month Cohort">
+        <aside class="churn-callout" id="lostCallout" data-clock="both" data-download-sets="churn-due" data-download-heading="Estimated Lost Benefits" aria-label="Estimated Lost Benefits for this Report-Month Cohort">
           <div class="churn-lost-total">
             <p class="churn-stat-k">Estimated total</p>
             <p class="churn-stat-v" id="lostTotal">n/a</p>
@@ -679,7 +682,7 @@
             </div>
           </div>
           <p class="churn-callout-note">These estimates do not include lost benefits for any households that did not reapply following an incomplete report but remained eligible.</p>
-          <p class="churn-callout-note" id="lostBenefitsNote"></p>
+          <p class="churn-callout-note" id="lostBenefitsNote" data-download-omit></p>
         </aside>
       </div>
     </div>
@@ -755,6 +758,23 @@
         <span id="countyTip" class="info-tip-bubble" role="tooltip">Same five-band Recertification / SAR 7 stack as Recertification / SAR 7 Outcomes, one bar per county. Report type is Combined (summed Recertification and SAR 7 counts, default), Recertification, or SAR 7. Sort by is No loss, No return, or Reapplications (default no loss, highest first). Group by is county size, region, or none (default county size). The dashed California line and group lines are combined counts of that sorted band, placed on the band, not an average of percentages. Hover includes the California Sort-by rate and that group’s combined Sort-by rate. Counties with a starred Item 1 or parts that overshoot Item 1 are blank.</span>
       </span>
     </div>
+    <div class="groupby-control" role="group" aria-label="Show">
+      <span class="groupby-label">Show</span>
+      <button type="button" class="range-btn groupby-btn active" data-window="month" aria-pressed="true">One month</button>
+      <button type="button" class="range-btn groupby-btn" data-window="range" aria-pressed="false">Date range</button>
+      <span class="info-tip">
+        <button type="button" class="info-tip-btn" aria-expanded="false" aria-controls="dueWindowTip" aria-label="About pooling months">i</button>
+        <span id="dueWindowTip" class="info-tip-bubble" role="tooltip">Date range adds each month’s household counts, then computes the shares. The buttons stop at a year. From and through can be any months in the list. One month uses the report month above. The California cards stay on one month. A month with no usable total is left out of that county.</span>
+      </span>
+    </div>
+    <div class="groupby-control pool-window" id="duePool" hidden>
+      <span class="groupby-label">Pool</span>
+      <button type="button" class="range-btn" data-pool="3" aria-pressed="false">Last 3 months</button>
+      <button type="button" class="range-btn" data-pool="6" aria-pressed="false">Last 6 months</button>
+      <button type="button" class="range-btn" data-pool="12" aria-pressed="false">Last year</button>
+      <label class="pool-bound">From <select id="duePoolStart" aria-label="Start month"></select></label>
+      <label class="pool-bound">through <select id="duePoolEnd" aria-label="End month"></select></label>
+    </div>
     <div class="groupby-control" role="group" aria-label="Report type">
       <span class="groupby-label">Report type</span>
       <button type="button" class="range-btn groupby-btn clock-btn active" data-clock="combined" aria-pressed="true">Combined</button>
@@ -810,7 +830,7 @@
         </div>
       </div>
     </div>
-    <div class="chart-plot">
+    <div class="chart-plot" data-download-group="churn-lineups" data-download-group-label="PNG image, both churn types" data-download-group-layout="stack">
       <h3 class="chart-plot-title">
         <span class="chart-plot-metric" id="countyPlotTitle">Recertification &amp; SAR 7 Outcomes by county</span>
         <span class="chart-plot-place" id="countySub"></span>
@@ -836,6 +856,23 @@
         <button type="button" class="info-tip-btn" aria-expanded="false" aria-controls="whoCountyTip" aria-label="About Applicants’ Prior CalFresh Connection by County">i</button>
         <span id="whoCountyTip" class="info-tip-bubble" role="tooltip">Same four-band Who applied stack as Applicants’ Prior CalFresh Connection, one bar per county. Sort by Recent Recert &amp; SAR 7 Due (sum of those two bands), Other Recently On, or New (default Recent Recert &amp; SAR 7 Due, highest first). The dashed California line and group lines are combined counts of that sorted band, placed on the band, not an average of percentages. Hover includes the California Sort-by rate and that group’s combined Sort-by rate. Counties with a starred Item 17 are blank.</span>
       </span>
+    </div>
+    <div class="groupby-control" role="group" aria-label="Show">
+      <span class="groupby-label">Show</span>
+      <button type="button" class="range-btn groupby-btn active" data-window="month" aria-pressed="true">One month</button>
+      <button type="button" class="range-btn groupby-btn" data-window="range" aria-pressed="false">Date range</button>
+      <span class="info-tip">
+        <button type="button" class="info-tip-btn" aria-expanded="false" aria-controls="whoWindowTip" aria-label="About pooling months">i</button>
+        <span id="whoWindowTip" class="info-tip-bubble" role="tooltip">Date range adds each month’s application counts, then computes the shares. The buttons stop at a year. From and through can be any months in the list. One month uses the report month above. The California cards stay on one month. A month with no usable total is left out of that county.</span>
+      </span>
+    </div>
+    <div class="groupby-control pool-window" id="whoPool" hidden>
+      <span class="groupby-label">Pool</span>
+      <button type="button" class="range-btn" data-pool="3" aria-pressed="false">Last 3 months</button>
+      <button type="button" class="range-btn" data-pool="6" aria-pressed="false">Last 6 months</button>
+      <button type="button" class="range-btn" data-pool="12" aria-pressed="false">Last year</button>
+      <label class="pool-bound">From <select id="whoPoolStart" aria-label="Start month"></select></label>
+      <label class="pool-bound">through <select id="whoPoolEnd" aria-label="End month"></select></label>
     </div>
     <div class="groupby-control" role="group" aria-label="Sort by">
       <span class="groupby-label">Sort by</span>
@@ -886,7 +923,7 @@
         </div>
       </div>
     </div>
-    <div class="chart-plot">
+    <div class="chart-plot" data-download-group="churn-lineups" data-download-group-label="PNG image, both churn types" data-download-group-layout="stack">
       <h3 class="chart-plot-title">
         <span class="chart-plot-metric" id="whoCountyPlotTitle">Who applied by county</span>
         <span class="chart-plot-place" id="whoCountySub"></span>
@@ -933,6 +970,7 @@
     <span class="footer-section-label">Data notes</span>
     <ul class="footer-notes">
       <li>The two California sections share one report month and one county (California is the default). Recertification / SAR 7 Outcomes follows households scheduled in that month (Measurement 1). Combined sums Recertification and SAR 7 counts; Side by side shows the two clocks. Applicants’ Prior CalFresh Connection (Who applied) follows applications disposed in that same report month (Measurement 2). A recent recert or SAR 7 was due in the prior four months — this clock looks backward from the application, not later. Same report row, different clocks — the series are not shifted to line up. Each county lineup keeps its own filters.</li>
+      <li>Each county lineup defaults to that report month. Date range adds the months’ counts, then computes the shares. Last 3 months, Last 6 months, and Last year set the window. From and through can be any months in the list, including longer than a year. A month with no usable total is left out of that county. The California cards stay on one month.</li>
       <li>User-facing names are <strong>SAR 7</strong> and <strong>recertification (RRR)</strong>. Source name is CF 18 CalFresh Churn Monthly Report.</li>
       <li>Orange on Recertification and SAR 7 is a later new application after a missed recert or SAR 7, not a procedural denial. Eligible reapplications are churn; ineligible includes withdrawals. Grey Ineligible is the recert or SAR 7 itself. Who applied uses a forest / olive / wine / rose palette so those bands cannot be read as the due-chart colors. Average days lost (Item 7) and the dollar estimates are in the Estimated Lost Benefits fold-out. Days to approval stays on Applications.</li>
       <li>CDSS hides small numbers with an asterisk. Those slices are plotted as 5 and hover percents start with ~. Item 1 (households scheduled) and Item 17 (applications disposed) are not plotted as 5 — if those totals are starred, the month is blank.</li>
@@ -957,6 +995,10 @@
         <li>New / not recently on = Item 17 − Item 18. Other Recently On = Item 18 − Item 19. Item 18 is participated in the prior four months.</li>
         <li>Recent SAR 7 Due = C39. Recent Recert Due = C40. Restoration and 1 vs 2–4 months prior (approved vs denied) are ACL Items 20–28 — the case was restored or closed before the application, not after.</li>
         <li>Sort by Recent Recert &amp; SAR 7 Due is C39 + C40 (combined counts). Counties with a starred Item 17 are blank.</li>
+      </ul>
+      <h3 class="footer-wonk-h">County lineup date range</h3>
+      <ul class="footer-notes">
+        <li>Sum Item 1 and the outcome bands across the selected months (Combined sums Recertification and SAR 7 in each month, then adds those months). Who applied sums Item 17 and the four bands. Shares are of the summed total. Do not average the monthly percents. A starred Item 1 or Item 17 stays out of the pool.</li>
       </ul>
       <h3 class="footer-wonk-h">Small cells (*)</h3>
       <ul class="footer-notes">
@@ -1503,6 +1545,7 @@ const groupDividerPlugin = {
     const { ctx, chartArea, scales: { x, y } } = chart;
     if (!chartArea || !x || !y) return;
     const fontStack = '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+    const placedChips = [];
 
     groups.forEach((g, gi) => {
       const midIdx = (g.start + g.end) / 2;
@@ -1530,6 +1573,7 @@ const groupDividerPlugin = {
       }
       if (g.end > g.start && g.lineMarks && g.lineMarks.length) {
         const leftX = x.getPixelForValue(g.start - 0.5) + 4;
+        const midX = x.getPixelForValue((g.start + g.end) / 2);
         g.lineMarks.forEach(m => {
           const markY = y.getPixelForValue(m.plotY);
           const band = m.bandColor || m.color || '#111';
@@ -1542,9 +1586,16 @@ const groupDividerPlugin = {
           const boxW = ctx.measureText(m.text).width + padX * 2;
           let bx = leftX;
           let by = markY - boxH / 2;
+          const hits = (x0) => placedChips.some(p =>
+            Math.abs((p.by + p.boxH / 2) - (by + boxH / 2)) < boxH &&
+            x0 < p.bx + p.boxW + 6 && x0 + boxW > p.bx - 6
+          );
+          if (hits(bx)) bx = midX - boxW / 2;
+          if (hits(bx)) bx = midX;
           if (bx + boxW > chartArea.right - 2) {
             bx = Math.max(chartArea.left + 2, chartArea.right - 2 - boxW);
           }
+          placedChips.push({ bx: bx, by: by, boxW: boxW, boxH: boxH });
           if (by < chartArea.top + 1) by = chartArea.top + 1;
           if (by + boxH > chartArea.bottom - 1) by = chartArea.bottom - 1 - boxH;
           ctx.beginPath();
@@ -1861,13 +1912,42 @@ function renderMixTable(tbodyId, stack, row, denomKey) {
   renderAccessibleTable(tbody, rows);
 }
 
+function mountChart(canvas, config) {
+  if (canvas.offsetParent) return new Chart(canvas, config);
+  const plot = canvas.closest('.chart-plot') || canvas.parentElement;
+  const hiddenNodes = [];
+  let node = plot.parentElement;
+  while (node && node !== document.body) {
+    if (node.hidden) hiddenNodes.push(node);
+    node = node.parentElement;
+  }
+  const saved = hiddenNodes.map(n => n.style.cssText);
+  hiddenNodes.forEach(n => { n.hidden = false; });
+  const prev = plot.style.cssText;
+  const row = document.querySelector('#dueBlock > .due-plots');
+  const width = (row && row.offsetWidth) || 880;
+  plot.style.cssText = 'position:fixed;left:-16000px;top:0;display:block;width:' + width + 'px;';
+  try {
+    const chart = new Chart(canvas, config);
+    chart.options.animation = false;
+    chart.update('none');
+    return chart;
+  } finally {
+    plot.style.cssText = prev;
+    hiddenNodes.forEach((n, i) => {
+      n.style.cssText = saved[i];
+      n.hidden = true;
+    });
+  }
+}
+
 function buildStackChart(canvasId, hoverId, stack, row, denomKey, getNote, extra) {
   extra = extra || {};
   const canvas = document.getElementById(canvasId);
   const existing = Chart.getChart(canvas);
   if (existing) existing.destroy();
   clearHoverTooltip(document.getElementById(hoverId));
-  const chart = new Chart(canvas, {
+  const chart = mountChart(canvas, {
     type: 'bar',
     data: {
       labels: [fmtMonth(selectedMonth)],
@@ -1909,13 +1989,16 @@ function publishChurnChart(canvasId, chart, family, opts) {
   if (!canvas || !chart || typeof CalFreshDownload === 'undefined') return;
   const plot = canvas.closest('.chart-plot');
   const title = plot && plot.querySelector('.chart-plot-title, h3, h2');
+  const caption = plot && plot.querySelector('.caption');
   CalFreshDownload.publish(title || canvas.parentElement, chart, Object.assign({
     family: family,
     title: title ? title.textContent.replace(/\s+/g, ' ').trim() : canvasId,
+    subtitle: caption ? caption.textContent.replace(/\s+/g, ' ').trim() : '',
     selection: [placeName(), fmtMonthLong(selectedMonth)],
     chartKind: 'column',
     stacked: true,
     valueFormat: 'percent',
+    excelLabels: true,
     categoryHeader: 'Month'
   }, opts || {}));
 }
@@ -1935,10 +2018,25 @@ function updateSnapshotCopy() {
   set('recertCaption', 'Of households scheduled for recertification (RRR) in ' + m);
   set('sar7Caption', 'Of households scheduled for a SAR 7 in ' + m);
   set('whoMetric', 'Who applied in ' + m);
-  set('whoCaption', 'Of CalFresh and CFAP applications disposed in ' + m);
+  const apps = placeRow('apps');
+  const disposed = apps && apps.all != null ? fmtCount(apps.all) : '';
+  set('whoCaption', disposed
+    ? 'Of ' + disposed + ' CalFresh and CFAP applications disposed in ' + m
+    : 'Of CalFresh and CFAP applications disposed in ' + m);
+  const reappLine = (id, kind, lead) => {
+    const pack = dueReappCounts(dueRowFor(kind), 0);
+    const n = pack && pack.total != null ? fmtCount(pack.total) + ' reapplications. ' : '';
+    set(id, n + lead);
+  };
+  reappLine('combinedReappCaption', 'combined', 'Households who missed recertification or a SAR 7 and came back with a new application');
+  reappLine('recertReappCaption', 'recert', 'Households who missed recertification and came back with a new application');
+  reappLine('sar7ReappCaption', 'sar7', 'Households who missed a SAR 7 and came back with a new application');
+  const timeKind = (dueClock === 'recert' || dueClock === 'sar7') ? dueClock : 'combined';
+  const timePack = dueReappCounts(dueRowFor(timeKind), 0);
+  const timeN = timePack && timePack.total != null ? 'Of ' + fmtCount(timePack.total) + ' reapplications after ' + m : 'Reapplications after ' + m;
   const timeCap = reappTimeUnit === 'count'
-    ? 'Reapplications after ' + m + ', by when they came back'
-    : 'Share of reapplications after ' + m + ', by when they came back';
+    ? timeN + ', by when they came back'
+    : timeN + ', share by when they came back';
   set('combinedTimeCaption', timeCap);
   set('recertTimeCaption', timeCap);
   set('sar7TimeCaption', timeCap);
@@ -2133,7 +2231,7 @@ function buildReappOutcomeChart(canvasId, hoverId, kind) {
     total: pack.total,
     estimated: pack.estimated
   } : null;
-  const chart = new Chart(canvas, {
+  const chart = mountChart(canvas, {
     type: 'bar',
     data: {
       labels: [fmtMonth(selectedMonth)],
@@ -2184,8 +2282,31 @@ function buildReappTimeChart(canvasId, hoverId, kind) {
     if (countMode) return pack.total || 0;
     return total ? shareOf(pack.total, total) : 0;
   });
-  const chart = new Chart(canvas, {
+  const chart = mountChart(canvas, {
     type: 'bar',
+    plugins: [{
+      id: 'timeBarValues',
+      afterDatasetsDraw(barChart) {
+        const { ctx } = barChart;
+        const meta = barChart.getDatasetMeta(0);
+        const values = barChart.data.datasets[0] && barChart.data.datasets[0].data;
+        if (!meta || !values) return;
+        ctx.save();
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+        ctx.fillStyle = '#1f2430';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        meta.data.forEach((el, i) => {
+          const v = values[i];
+          if (v == null || !el) return;
+          const text = countMode
+            ? Math.round(v).toLocaleString('en-US')
+            : (Math.round(v * 10) / 10) + '%';
+          ctx.fillText(text, el.x, el.y - 4);
+        });
+        ctx.restore();
+      }
+    }],
     data: {
       labels: labels,
       datasets: [{
@@ -2204,7 +2325,7 @@ function buildReappTimeChart(canvasId, hoverId, kind) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      layout: { padding: { top: 8, right: 8 } },
+      layout: { padding: { top: 22, right: 8 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -2261,20 +2382,104 @@ function mixSortRate(row, key, denomKey) {
   return 100 * part / row[denomKey];
 }
 
-function countyDue(county) {
+const duePool = { mode: 'month', start: null, end: null, sync: null };
+const whoPool = { mode: 'month', start: null, end: null, sync: null };
+function monthsInRange(list, start, end) {
+  if (!start || !end) return [];
+  const a = start <= end ? start : end;
+  const b = start <= end ? end : start;
+  return list.filter(m => m >= a && m <= b);
+}
+function poolGapNote(used, asked) {
+  if (asked == null || used == null || used >= asked || asked <= 1) return '';
+  return used + ' of ' + asked + ' months had a reported total.';
+}
+function tagMonths(row, used, asked) {
+  if (!row) return null;
+  return Object.assign({}, row, { monthsUsed: used, monthsAsked: asked });
+}
+function dueRowAt(county, month) {
   const s = DATA.series[county];
   if (!s) return null;
   if (countyClock === 'combined') {
     return sumDueRows([
-      s.recert && s.recert[selectedMonth],
-      s.sar7 && s.sar7[selectedMonth]
+      s.recert && s.recert[month],
+      s.sar7 && s.sar7[month]
     ]);
   }
-  return (s[countyClock] && s[countyClock][selectedMonth]) || null;
+  return (s[countyClock] && s[countyClock][month]) || null;
+}
+function sumAppRows(rows) {
+  const keys = ['all', 'new', 'recentNoDue', 'sar7Churn', 'recertChurn'];
+  const sums = {};
+  keys.forEach(k => { sums[k] = 0; });
+  const hover = { sar7: {}, recert: {} };
+  const hoverKeys = ['restore', 'd1den', 'd1app', 'd2den', 'd2app', 'd3den', 'd3app', 'd4den', 'd4app'];
+  hoverKeys.forEach(k => { hover.sar7[k] = 0; hover.recert[k] = 0; });
+  let n = 0;
+  let estimated = false;
+  (rows || []).forEach(row => {
+    if (!row || row.all == null) return;
+    n += 1;
+    keys.forEach(k => { sums[k] += row[k] || 0; });
+    ['sar7', 'recert'].forEach(kind => {
+      hoverKeys.forEach(k => {
+        hover[kind][k] += (row.hover && row.hover[kind] && row.hover[kind][k]) || 0;
+      });
+    });
+    if (row.estimated) estimated = true;
+  });
+  if (!n) return null;
+  sums.hover = hover;
+  sums.estimated = estimated;
+  return sums;
+}
+function pooledDue(county) {
+  if (duePool.mode !== 'range') return tagMonths(dueRowAt(county, selectedMonth), 1, 1);
+  const months = monthsInRange(DATA.months, duePool.start, duePool.end);
+  const rows = [];
+  months.forEach(m => {
+    const row = dueRowAt(county, m);
+    if (row && row.scheduled != null) rows.push(row);
+  });
+  const summed = sumDueRows(rows);
+  if (!summed) return null;
+  summed.monthsUsed = rows.length;
+  summed.monthsAsked = months.length;
+  return summed;
+}
+function pooledApps(county) {
+  const s = DATA.series[county];
+  if (whoPool.mode !== 'range') return tagMonths(s && s.apps && s.apps[selectedMonth], 1, 1);
+  const months = monthsInRange(DATA.months, whoPool.start, whoPool.end);
+  const rows = [];
+  months.forEach(m => {
+    const row = s && s.apps && s.apps[m];
+    if (row && row.all != null) rows.push(row);
+  });
+  const summed = sumAppRows(rows);
+  if (!summed) return null;
+  summed.monthsUsed = rows.length;
+  summed.monthsAsked = months.length;
+  return summed;
+}
+function countyDue(county) {
+  return pooledDue(county);
 }
 function countyApps(county) {
-  const s = DATA.series[county];
-  return s && s.apps && s.apps[selectedMonth];
+  return pooledApps(county);
+}
+function poolPlace(pool) {
+  if (pool.mode !== 'range' || !pool.start || !pool.end || pool.start === pool.end) {
+    return fmtMonth((pool.mode === 'range' && pool.end) ? pool.end : selectedMonth);
+  }
+  return fmtMonth(pool.start) + '–' + fmtMonth(pool.end);
+}
+function poolWhen(pool) {
+  if (pool.mode !== 'range' || !pool.start || !pool.end || pool.start === pool.end) {
+    return 'in ' + fmtMonthLong((pool.mode === 'range' && pool.end) ? pool.end : selectedMonth);
+  }
+  return 'from ' + fmtMonthLong(pool.start) + ' through ' + fmtMonthLong(pool.end);
 }
 
 function rankRowsForMonth(getRow, denomKey, sortKey) {
@@ -2385,7 +2590,7 @@ function buildRankChart(cfg) {
   const sortName = cfg.sortName;
   const groupMode = cfg.groupMode;
   document.getElementById(cfg.titleId).textContent = cfg.plotTitle;
-  document.getElementById(cfg.subId).textContent = fmtMonth(selectedMonth);
+  document.getElementById(cfg.subId).textContent = cfg.placeText || fmtMonth(selectedMonth);
   document.getElementById(cfg.captionId).textContent = cfg.caption;
   document.getElementById(cfg.groupLegendItemId).style.display = groupMode === 'none' ? 'none' : '';
   const groupLegendLabel = document.getElementById(cfg.groupLegendLabelId);
@@ -2474,6 +2679,10 @@ function buildRankChart(cfg) {
     order: 1,
     stack: 'group-line-' + g.name
   }));
+  if (groupAvgDatasets.length) {
+    groupAvgDatasets[0]._legendName = 'Group rate';
+    for (let i = 1; i < groupAvgDatasets.length; i++) groupAvgDatasets[i]._pngLegendSkip = true;
+  }
 
   const statewideLineDatasets = (caMark && mergedLabels.length)
     ? [{
@@ -2595,7 +2804,8 @@ function buildCountyChart() {
     sizeEl: sizeFilterEl,
     countyEl: countyFilterEl,
     plotTitle: clockLabel + ' Outcomes by county',
-    caption: 'Sorted by ' + sortName + ', highest first. Of households scheduled in ' + fmtMonthLong(selectedMonth) + '.',
+    placeText: poolPlace(duePool),
+    caption: 'Sorted by ' + sortName + ', highest first. Of households scheduled ' + poolWhen(duePool) + '.',
     titleId: 'countyPlotTitle',
     subId: 'countySub',
     captionId: 'countyCaption',
@@ -2606,13 +2816,20 @@ function buildCountyChart() {
     tableId: 'countyChartTable',
     groupColHeaderId: 'countyGroupColHeader',
     denomLabel: 'Households scheduled',
-    tableCaption: clockLabel + ' outcomes by county · sorted by ' + sortName + ' · ' + fmtMonth(selectedMonth),
+    tableCaption: clockLabel + ' outcomes by county · sorted by ' + sortName + ' · ' + poolPlace(duePool),
     caRow: caRow,
     chart: countyChart,
     setChart: c => { countyChart = c; },
     setHover: rows => { countyHoverRows = rows; },
     getHover: () => countyHoverRows,
-    hoverExtra: withGroupHover(rec => dueNestedHover(countyClock, rec.row, { splits: false }))
+    hoverExtra: withGroupHover(rec => {
+      const extra = dueNestedHover(countyClock, rec.row, { splits: false }) || {};
+      const when = poolWhen(duePool);
+      if (when && extra.note) extra.note = extra.note + ' ' + when;
+      const gap = rec.row && poolGapNote(rec.row.monthsUsed, rec.row.monthsAsked);
+      if (gap) extra.footer = extra.footer ? extra.footer + ' ' + gap : gap;
+      return extra;
+    })
   });
 }
 
@@ -2621,8 +2838,7 @@ function buildWhoCountyChart() {
     filterSummary(whoRegionFilterEl, whoSizeFilterEl, whoCountyFilterEl);
   const stack = APP_STACK;
   const sortName = whoSortLabel(whoCountySort);
-  const caRow = DATA.series.Statewide && DATA.series.Statewide.apps
-    ? DATA.series.Statewide.apps[selectedMonth] : null;
+  const caRow = countyApps('Statewide');
   buildRankChart({
     stack: stack,
     denomKey: 'all',
@@ -2635,7 +2851,8 @@ function buildWhoCountyChart() {
     sizeEl: whoSizeFilterEl,
     countyEl: whoCountyFilterEl,
     plotTitle: 'Who applied by county',
-    caption: 'Sorted by ' + sortName + ', highest first. Of applications disposed in ' + fmtMonthLong(selectedMonth) + '.',
+    placeText: poolPlace(whoPool),
+    caption: 'Sorted by ' + sortName + ', highest first. Of applications disposed ' + poolWhen(whoPool) + '.',
     titleId: 'whoCountyPlotTitle',
     subId: 'whoCountySub',
     captionId: 'whoCountyCaption',
@@ -2646,13 +2863,20 @@ function buildWhoCountyChart() {
     tableId: 'whoCountyChartTable',
     groupColHeaderId: 'whoCountyGroupColHeader',
     denomLabel: 'Applications disposed',
-    tableCaption: 'Who applied by county · sorted by ' + sortName + ' · ' + fmtMonth(selectedMonth),
+    tableCaption: 'Who applied by county · sorted by ' + sortName + ' · ' + poolPlace(whoPool),
     caRow: caRow,
     chart: whoCountyChart,
     setChart: c => { whoCountyChart = c; },
     setHover: rows => { whoCountyHoverRows = rows; },
     getHover: () => whoCountyHoverRows,
-    hoverExtra: withGroupHover(rec => appsNestedHover(rec.row))
+    hoverExtra: withGroupHover(rec => {
+      const extra = appsNestedHover(rec.row) || {};
+      const when = poolWhen(whoPool);
+      if (when && extra.note) extra.note = extra.note + ' ' + when;
+      const gap = rec.row && poolGapNote(rec.row.monthsUsed, rec.row.monthsAsked);
+      if (gap) extra.footer = extra.footer ? extra.footer + ' ' + gap : gap;
+      return extra;
+    })
   });
 }
 
@@ -2809,6 +3033,141 @@ document.getElementById('whoClearCountyFiltersBtn').addEventListener('click', ()
 [whoRegionFilterEl, whoSizeFilterEl, whoCountyFilterEl].forEach(sel => {
   sel.addEventListener('change', buildWhoCountyChart);
   enablePlainClickToggle(sel);
+});
+
+function bindPoolWindow(cfg) {
+  const showBtns = Array.from(cfg.root.querySelectorAll('[data-window]'));
+  const poolEl = cfg.poolEl;
+  const startSel = cfg.startSel;
+  const endSel = cfg.endSel;
+  const presetBtns = Array.from(poolEl.querySelectorAll('[data-pool]'));
+  const state = cfg.state;
+  function months() { return cfg.months(); }
+  function fillSelect(sel, value) {
+    const list = months();
+    const keep = list.includes(value) ? value : (list[list.length - 1] || '');
+    sel.replaceChildren();
+    list.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = fmtMonth(m);
+      sel.appendChild(opt);
+    });
+    if (keep) sel.value = keep;
+    return keep;
+  }
+  function monthOrd(m) {
+    return parseInt(m.slice(0, 4), 10) * 12 + parseInt(m.slice(5, 7), 10);
+  }
+  function presetWindow(n) {
+    const list = months();
+    if (!list.length) return null;
+    const end = list[list.length - 1];
+    if (n >= 12) {
+      const endOrd = monthOrd(end);
+      let start = list[0];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (endOrd - monthOrd(list[i]) <= 11) start = list[i];
+        else break;
+      }
+      return { start, end };
+    }
+    return { start: list[Math.max(0, list.length - n)], end };
+  }
+  function markPresets() {
+    presetBtns.forEach(btn => {
+      const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+      const on = !!(w && state.start === w.start && state.end === w.end);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applyRange(start, end) {
+    const list = months();
+    if (!list.length) return;
+    let i0 = list.indexOf(start);
+    let i1 = list.indexOf(end);
+    if (i0 < 0) i0 = 0;
+    if (i1 < 0) i1 = list.length - 1;
+    if (i0 > i1) {
+      const swap = i0;
+      i0 = i1;
+      i1 = swap;
+    }
+    state.start = list[i0];
+    state.end = list[i1];
+    startSel.value = state.start;
+    endSel.value = state.end;
+    markPresets();
+  }
+  function syncSelects() {
+    state.start = fillSelect(startSel, state.start);
+    state.end = fillSelect(endSel, state.end);
+    const list = months();
+    if (list.indexOf(state.start) > list.indexOf(state.end)) {
+      state.start = state.end;
+      startSel.value = state.start;
+    }
+    markPresets();
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    showBtns.forEach(btn => {
+      const on = btn.getAttribute('data-window') === mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    poolEl.hidden = mode !== 'range';
+    if (mode === 'range' && !state.picked) {
+      const w = presetWindow(12);
+      if (w) {
+        state.start = w.start;
+        state.end = w.end;
+      }
+      state.picked = true;
+    }
+    syncSelects();
+    cfg.rebuild();
+  }
+  showBtns.forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-window');
+    if (mode === state.mode) return;
+    setMode(mode);
+  }));
+  presetBtns.forEach(btn => btn.addEventListener('click', () => {
+    const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+    if (!w) return;
+    applyRange(w.start, w.end);
+    cfg.rebuild();
+  }));
+  startSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  endSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  state.sync = syncSelects;
+  syncSelects();
+}
+bindPoolWindow({
+  root: document.getElementById('dueRankCard'),
+  poolEl: document.getElementById('duePool'),
+  startSel: document.getElementById('duePoolStart'),
+  endSel: document.getElementById('duePoolEnd'),
+  state: duePool,
+  months: () => DATA.months,
+  rebuild: () => buildCountyChart()
+});
+bindPoolWindow({
+  root: document.getElementById('whoRankCard'),
+  poolEl: document.getElementById('whoPool'),
+  startSel: document.getElementById('whoPoolStart'),
+  endSel: document.getElementById('whoPoolEnd'),
+  state: whoPool,
+  months: () => DATA.months,
+  rebuild: () => buildWhoCountyChart()
 });
 
 rebuild();

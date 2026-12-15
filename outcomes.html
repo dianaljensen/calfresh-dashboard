@@ -5,13 +5,13 @@
 <title>Applications — CalFresh Data Explorer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
-<script src="data.js"></script>
-<script src="download.js?v=20261201c"></script>
+<script src="data.js?v=20261209"></script>
+<script src="download.js?v=20261215e"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="quirk.css">
-<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="views.css?v=20261209">
 <style>
   :root {
     --ink: #1f2430;
@@ -347,6 +347,8 @@
     max-width: 100%;
   }
   .timeliness-plots .chart-holder { height: 240px; }
+  #timelinessCard[data-clock="recertifications"] #daysBucketHead,
+  #timelinessCard[data-clock="recertifications"] #daysBucketBody { display: none !important; }
   @media (max-width: 800px) {
     .timeliness-plots { grid-template-columns: minmax(0, 1fr); }
   }
@@ -509,6 +511,9 @@
   }
   .layers-caveat.show { display: block; }
   .groupby-control { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .groupby-control[hidden], .pool-window[hidden] { display: none !important; }
+  .pool-bound { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); }
+  .pool-bound select { font: inherit; }
   .timeliness-counties { margin: 0 0 14px; }
   .groupby-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
   .chart-legend { display: flex; gap: 16px; margin-left: auto; font-size: 11px; color: var(--muted); align-items: center; flex-wrap: wrap; }
@@ -571,7 +576,7 @@
     body { background: #fff; }
     .link-a, .link-b, .card.link-a, .card.link-b { background: #fff !important; }
     .card, .time-range-control, .section-controls { box-shadow: none; position: static; }
-    .range-slider, .range-btn, .range-hint, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog,
+    .range-slider, .range-btn, .range-hint, .pool-window, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog,
     .timeliness-plots .layer-toggle, .site-nav-tour { display: none; }
     .shared-filters, .bucket-filter-lists { display: flex !important; border-top: 0; padding-top: 0; }
     .filter-group.multi select { min-height: auto; }
@@ -756,9 +761,26 @@
       <button type="button" class="range-btn groupby-btn bucket-population-btn" data-population="students" aria-pressed="false">College student applications</button>
       <button type="button" class="range-btn groupby-btn bucket-population-btn" data-population="ssi" aria-pressed="false">SSI household applications</button>
     </div>
-    <div class="groupby-control">
+    <div class="groupby-control" role="group" aria-label="Show">
+      <span class="groupby-label">Show</span>
+      <button type="button" class="range-btn groupby-btn active" data-window="month" aria-pressed="true">One month</button>
+      <button type="button" class="range-btn groupby-btn" data-window="range" aria-pressed="false">Date range</button>
+      <span class="info-tip">
+        <button type="button" class="info-tip-btn" aria-expanded="false" aria-controls="bucketWindowTip" aria-label="About pooling months">i</button>
+        <span id="bucketWindowTip" class="info-tip-bubble" role="tooltip">Date range adds each month’s application counts, then computes the shares. Last 3 months, Last 6 months, and Last year set the window. From and through can be any months in the list, including longer than a year. A month with no usable total is left out of that county.</span>
+      </span>
+    </div>
+    <div class="groupby-control" id="bucketMonthControl">
       <span class="groupby-label">Month</span>
       <select id="bucketMonthSelect"></select>
+    </div>
+    <div class="groupby-control pool-window" id="bucketPool" hidden>
+      <span class="groupby-label">Pool</span>
+      <button type="button" class="range-btn" data-pool="3" aria-pressed="false">Last 3 months</button>
+      <button type="button" class="range-btn" data-pool="6" aria-pressed="false">Last 6 months</button>
+      <button type="button" class="range-btn" data-pool="12" aria-pressed="false">Last year</button>
+      <label class="pool-bound">From <select id="bucketPoolStart" aria-label="Start month"></select></label>
+      <label class="pool-bound">through <select id="bucketPoolEnd" aria-label="End month"></select></label>
     </div>
     <div class="groupby-control">
       <span class="groupby-label">Group by</span>
@@ -827,7 +849,7 @@
     </table>
   </div>
 
-  <div class="card link-a">
+  <div class="card link-a" id="timelinessCard">
     <div class="card-title-row">
       <h2>Timeliness</h2>
       <span class="info-tip">
@@ -853,7 +875,7 @@
       <button type="button" class="range-btn groupby-btn timeliness-clock-btn" data-clock="recertifications" aria-pressed="false">Recertifications</button>
     </div>
     <div class="timeliness-plots">
-      <div class="chart-plot">
+      <div class="chart-plot" data-download-sets="timeliness">
         <div class="chart-plot-head">
           <h3 class="chart-plot-title" id="latePlotTitle">Processed late</h3>
         </div>
@@ -861,7 +883,7 @@
         <div class="chart-hover" id="lateChartHover" aria-live="polite"></div>
         <div class="chart-holder"><canvas id="lateChart" aria-hidden="true"></canvas></div>
       </div>
-      <div class="chart-plot">
+      <div class="chart-plot" data-download-sets="timeliness">
         <div class="chart-plot-head">
           <h3 class="chart-plot-title" id="daysPlotTitle">Average Days to Process</h3>
           <label class="layer-toggle" id="ssiDaysLabel">
@@ -890,12 +912,12 @@
     </div>
     <div id="daysBucketBody" hidden>
       <div class="timeliness-plots">
-        <div class="chart-plot">
+        <div class="chart-plot" data-download-sets="timeliness" data-download-heading="How long did approvals take?">
           <h3 class="chart-plot-title" id="esBucketTitle">Expedited</h3>
           <div class="chart-hover" id="esBucketHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="esBucketChart" aria-hidden="true"></canvas></div>
         </div>
-        <div class="chart-plot">
+        <div class="chart-plot" data-download-sets="timeliness">
           <h3 class="chart-plot-title" id="neBucketTitle">Non-expedited</h3>
           <div class="chart-hover" id="neBucketHover" aria-live="polite"></div>
           <div class="chart-holder"><canvas id="neBucketChart" aria-hidden="true"></canvas></div>
@@ -938,12 +960,17 @@
       <li>Some CalWIN counties reported 0 SSI applications received from December 2019 through May 2022. SSI outcomes still exist those months.</li>
       <li>SSI household outcomes are displayed according to best available data from the CDSS Data Dashboard Monthly tab. When ineligible + procedural is close to denied, the mix is shown as approved / ineligible / procedural / other. CalWIN counties ~2020–May 2022 show total denials, but not a break-out of ineligible vs. procedural, and are shown as a single lumped Denied in warm grey. Months where the ineligible / procedural split overshoots total denials are also shown this way.</li>
       <li>SSI Denial details is households with only SSI recipients: ineligible vs procedural, a subset of some-SSI denials.</li>
+      <li>The county lineup defaults to one month. Date range adds each month’s counts, then computes the shares. Last 3 months, Last 6 months, and Last year set the window. From and through can be any months in the list, including longer than a year. A month with no usable mix is left out of that county. If a month in the pool was masked, the pooled percent is an estimate.</li>
     </ul>
     <details class="footer-methods" id="methods">
       <summary>
         Wonky &amp; math-y details
         <span class="filters-toggle-mark" aria-hidden="true"></span>
       </summary>
+      <h3 class="footer-wonk-h">County lineup date range</h3>
+      <ul class="footer-notes">
+        <li>Sum the headline counts (approved, withdrawn, ineligible, procedural, and lumped denied or other when those months use them), then take shares of the summed applications disposed. Do not average the monthly percents.</li>
+      </ul>
       <h3 class="footer-wonk-h">CF296 files</h3>
       <ul class="footer-notes">
         <li>Current-era CF296 (FY2025-26+) and CF296_Legacy (FY2016-17 through FY2024-25) are combined by item meaning, not by cell number.</li>
@@ -1432,7 +1459,7 @@ const isolatedStackSlicePlugin = {
   id: 'isolatedStackSlices',
   beforeDatasetsDraw(chart) {
     const cfg = chart.options.plugins && chart.options.plugins.isolatedStackSlices;
-    if (!cfg) return;
+    if (!cfg || (typeof cfg === 'object' && !Object.keys(cfg).length)) return;
     const x = chart.scales.x;
     const y = chart.scales.y;
     const { ctx, chartArea, data } = chart;
@@ -1499,7 +1526,7 @@ const stackBandLabelPlugin = {
   id: 'stackBandLabels',
   afterDatasetsDraw(chart) {
     const cfg = chart.options.plugins && chart.options.plugins.stackBandLabels;
-    if (!cfg) return;
+    if (!cfg || (typeof cfg === 'object' && !Object.keys(cfg).length)) return;
     const minH = cfg.minHeight || 13;
     const x = chart.scales.x;
     const y = chart.scales.y;
@@ -1579,7 +1606,56 @@ const stackBandLabelPlugin = {
         });
       }
     }
-    data.datasets.forEach((d, i) => {
+    if (cfg.endValues && stacked.length && n) {
+      let endIdx = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        if (stacked.some(d => d.data[i] != null && d.data[i] !== 0)) { endIdx = i; break; }
+      }
+      if (endIdx !== -1) {
+        const asPct = y.max === 100 && y.min === 0;
+        let pos = 0;
+        let neg = 0;
+        const rows = [];
+        stacked.forEach(d => {
+          const v = d.data[endIdx];
+          if (v == null || v === 0) return;
+          const from = v >= 0 ? pos : neg;
+          const to = from + v;
+          if (v >= 0) pos = to;
+          else neg = to;
+          const bandH = Math.abs(y.getPixelForValue(from) - y.getPixelForValue(to));
+          if (cfg.endValues === 'thin' && bandH >= minH) return;
+          const abs = Math.abs(v);
+          const rounded = Math.round(abs * 10) / 10;
+          const num = asPct
+            ? (rounded % 1 ? rounded.toFixed(1) : String(Math.round(abs))) + '%'
+            : Math.round(abs).toLocaleString('en-US');
+          rows.push({
+            y: (y.getPixelForValue(from) + y.getPixelForValue(to)) / 2,
+            text: num
+          });
+        });
+        rows.sort((a, b) => a.y - b.y);
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+        ctx.fillStyle = '#1f2430';
+        ctx.strokeStyle = '#8B9AAB';
+        ctx.lineWidth = 1;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        let prev = -Infinity;
+        const px = x.getPixelForValue(endIdx);
+        rows.forEach(row => {
+          const ly = Math.max(row.y, prev + 13);
+          prev = ly;
+          ctx.beginPath();
+          ctx.moveTo(Math.min(px + 4, chartArea.right), row.y);
+          ctx.lineTo(chartArea.right + 6, ly);
+          ctx.stroke();
+          ctx.fillText(row.text, chartArea.right + 8, ly);
+        });
+      }
+    }
+    if (!cfg.endValues) data.datasets.forEach((d, i) => {
       if (!d.lineLabel || !chart.isDatasetVisible(i)) return;
       const scale = chart.scales[d.yAxisID || 'y'];
       if (!scale) return;
@@ -1598,6 +1674,46 @@ const stackBandLabelPlugin = {
   }
 };
 Chart.register(stackBandLabelPlugin);
+
+const endpointLabelPlugin = {
+  id: 'endpointLabels',
+  afterDatasetsDraw(chart) {
+    const cfg = chart.options.plugins && chart.options.plugins.endpointLabels;
+    if (!cfg || (typeof cfg === 'object' && !Object.keys(cfg).length)) return;
+    const { ctx, chartArea, data } = chart;
+    const x = chart.scales.x;
+    if (!x || !chartArea) return;
+    ctx.save();
+    ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const placed = [];
+    data.datasets.forEach((d, i) => {
+      if (!chart.isDatasetVisible(i) || d.fill) return;
+      let idx = -1;
+      for (let j = d.data.length - 1; j >= 0; j--) {
+        if (d.data[j] != null) { idx = j; break; }
+      }
+      if (idx < 0) return;
+      const scale = chart.scales[d.yAxisID || 'y'];
+      if (!scale) return;
+      const v = d.data[idx];
+      const rounded = Math.round(v * 10) / 10;
+      const text = cfg.percent
+        ? (rounded % 1 ? rounded.toFixed(1) : String(Math.round(v))) + '%'
+        : rounded.toFixed(1);
+      let py = scale.getPixelForValue(v);
+      placed.forEach(p => {
+        if (Math.abs(p - py) < 13) py = p - 13;
+      });
+      placed.push(py);
+      ctx.fillStyle = d.borderColor || '#1f2430';
+      ctx.fillText(text, x.getPixelForValue(idx) + 6, py);
+    });
+    ctx.restore();
+  }
+};
+Chart.register(endpointLabelPlugin);
 
 const plotTitleAlignPlugin = {
   id: 'plotTitleAlign',
@@ -2426,6 +2542,10 @@ function nestedSubtitle(pane) {
   if (!place) return pop;
   return pop + ' · ' + place;
 }
+function markApplicationDownloadTitle(titleEl, metricText) {
+  if (!metricText || /^calfresh/i.test(metricText) || !/application/i.test(metricText)) return;
+  titleEl.dataset.downloadTitle = 'CalFresh ' + metricText.charAt(0).toLowerCase() + metricText.slice(1);
+}
 function fillNestedPlotTitle(titleEl, metricText, pane) {
   titleEl.textContent = '';
   const metric = document.createElement('span');
@@ -2437,6 +2557,7 @@ function fillNestedPlotTitle(titleEl, metricText, pane) {
   titleEl.appendChild(metric);
   titleEl.appendChild(document.createTextNode('\n'));
   titleEl.appendChild(place);
+  markApplicationDownloadTitle(titleEl, metricText);
 }
 function lockYAxisWidth(axis) {
   axis.width = 72;
@@ -2562,6 +2683,7 @@ function appendNestedShareChart(wrap, hoverId, titleText, labels, stack, countsA
   recTitle.className = 'chart-plot-title';
   if (opts.pane) fillNestedPlotTitle(recTitle, titleText, opts.pane);
   else recTitle.textContent = titleText;
+  markApplicationDownloadTitle(recTitle, titleText);
   const recHover = document.createElement('div');
   recHover.className = 'chart-hover';
   recHover.id = hoverId;
@@ -2615,13 +2737,13 @@ function appendNestedShareChart(wrap, hoverId, titleText, labels, stack, countsA
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false, axis: 'x' },
-      layout: { padding: { top: 4, bottom: showMonthAxis ? 30 : 8 } },
+      layout: { padding: { top: 4, right: 48, bottom: showMonthAxis ? 30 : 8 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: !!showMonthAxis,
         monthMarkers: monthMarkers ? { lines: monthMarkers } : undefined,
         isolatedStackSlices: true,
-        stackBandLabels: true,
+        stackBandLabels: { endValues: true },
         tooltip: {
           enabled: false,
           external: hoverTooltipExternal(hoverId, 'above', idx => {
@@ -2656,7 +2778,10 @@ function appendNestedShareChart(wrap, hoverId, titleText, labels, stack, countsA
     chartKind: countMode ? 'line' : 'column',
     stacked: !countMode,
     valueFormat: countMode ? 'count' : 'percent',
-    categoryHeader: 'Month'
+    categoryHeader: 'Month',
+    chartNote: monthMarkers && monthMarkers.length
+      ? 'The dashed vertical line is July 2025. GetCalFresh ended the month before, and that share is 0 afterward.'
+      : ''
   });
   return datasets;
 }
@@ -2668,6 +2793,7 @@ function appendNestedRateChart(wrap, hoverId, titleText, labels, stack, countsAt
   recTitle.className = 'chart-plot-title';
   if (opts.pane) fillNestedPlotTitle(recTitle, titleText, opts.pane);
   else recTitle.textContent = titleText;
+  markApplicationDownloadTitle(recTitle, titleText);
   const recHover = document.createElement('div');
   recHover.className = 'chart-hover';
   recHover.id = hoverId;
@@ -2677,7 +2803,18 @@ function appendNestedRateChart(wrap, hoverId, titleText, labels, stack, countsAt
   const recCanvas = document.createElement('canvas');
   recCanvas.setAttribute('aria-hidden', 'true');
   recHold.appendChild(recCanvas);
+  const rateLegend = document.createElement('div');
+  rateLegend.className = 'timeliness-legend line-legend';
+  stack.forEach(s => {
+    const item = document.createElement('span');
+    const swatch = document.createElement('i');
+    swatch.style.background = s.color;
+    item.appendChild(swatch);
+    item.appendChild(document.createTextNode(s.label));
+    rateLegend.appendChild(item);
+  });
   recPlot.appendChild(recTitle);
+  recPlot.appendChild(rateLegend);
   recPlot.appendChild(recHover);
   recPlot.appendChild(recHold);
   wrap.appendChild(recPlot);
@@ -2709,7 +2846,7 @@ function appendNestedRateChart(wrap, hoverId, titleText, labels, stack, countsAt
         grid: { color: '#f0f0f0' }
       }
     : {
-        stacked: false, min: 0,
+        stacked: false, min: 0, max: 100,
         afterFit: lockYAxisWidth,
         ticks: { callback: v => v + '%', maxTicksLimit: 4 },
         grid: { color: '#f0f0f0' }
@@ -2764,6 +2901,7 @@ function appendNestedCountChart(wrap, hoverId, titleText, labels, data, color, l
   recTitle.className = 'chart-plot-title';
   if (pane) fillNestedPlotTitle(recTitle, titleText, pane);
   else recTitle.textContent = titleText;
+  markApplicationDownloadTitle(recTitle, titleText);
   const recHover = document.createElement('div');
   recHover.className = 'chart-hover';
   recHover.id = hoverId;
@@ -2845,6 +2983,11 @@ function appendEmptyOutcomeCell(holder) {
 function appendOutcomeMixChart(cell, hoverId, pane, labels, showMonthAxis) {
   const mixPlot = document.createElement('div');
   mixPlot.className = 'chart-plot';
+  const outcomeLabel = popLabel(pane.population);
+  const outcomeDownloadTitle = 'CalFresh application outcomes — ' +
+    (outcomeLabel.charAt(0) === 'S' ? outcomeLabel : outcomeLabel.charAt(0).toLowerCase() + outcomeLabel.slice(1));
+  mixPlot.dataset.downloadTitle = outcomeDownloadTitle;
+  mixPlot.dataset.downloadGroup = 'outcomes';
   const title = document.createElement('h3');
   title.className = 'chart-plot-title';
   const metric = document.createElement('span');
@@ -2876,12 +3019,12 @@ function appendOutcomeMixChart(cell, hoverId, pane, labels, showMonthAxis) {
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false, axis: 'x' },
-      layout: { padding: { top: 8, bottom: showMonthAxis ? 30 : 8 } },
+      layout: { padding: { top: 8, right: 48, bottom: showMonthAxis ? 30 : 8 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: !!showMonthAxis,
         isolatedStackSlices: true,
-        stackBandLabels: true,
+        stackBandLabels: { endValues: true },
         tooltip: {
           enabled: false,
           external: hoverTooltipExternal(hoverId, 'above', idx => {
@@ -2913,7 +3056,8 @@ function appendOutcomeMixChart(cell, hoverId, pane, labels, showMonthAxis) {
   areaCharts.push(mixChart);
   CalFreshDownload.publish(title, mixChart, {
     family: 'outcomes',
-    title: title.textContent.replace(/\s+/g, ' ').trim(),
+    title: outcomeDownloadTitle,
+    subtitle: pane.geoTitle,
     selection: [title.textContent.replace(/\s+/g, ' ').trim(), document.getElementById('areaCaption').textContent],
     chartKind: 'column',
     stacked: true,
@@ -3062,7 +3206,7 @@ function fillProceduralCallout() {
   CalFreshDownload.publishTable(document.querySelector('#proceduralCallout h3'), {
     family: 'procedural',
     title: 'What is the impact of procedural denials?',
-    selection: [placeLabel, fmtMonth(month), body.textContent.replace(/\s+/g, ' ').trim()],
+    selection: [placeLabel, fmtMonth(month)].concat(Array.from(body.querySelectorAll('p, li')).map(el => el.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean)),
     categoryHeader: 'Item',
     categories: ['Applications disposed', '1% of those', 'Issuance used', 'Estimated dollars per month'],
     series: impactSeries
@@ -3364,22 +3508,29 @@ function syncTimelinessClockUi() {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+  const card = document.getElementById('timelinessCard');
+  if (card) card.setAttribute('data-clock', timelinessClock);
   const ssiLabel = document.getElementById('ssiDaysLabel');
   if (ssiLabel) ssiLabel.hidden = recert;
-  const bucketHead = document.getElementById('daysBucketHead');
   const bucketBody = document.getElementById('daysBucketBody');
-  if (bucketHead) bucketHead.hidden = recert;
-  if (bucketBody) bucketBody.hidden = recert || !daysBucketOpen;
+  if (bucketBody) bucketBody.hidden = recert ? false : !daysBucketOpen;
   const daysTitle = document.getElementById('daysPlotTitle');
   if (daysTitle) daysTitle.textContent = recert ? 'How long overdue' : 'Average Days to Process';
 }
 
-function placeLineStyle(entity, i) {
+const LATE_LINE_COLORS = {
+  over30: '#1F2430',
+  esOver3: '#5B7C99'
+};
+function placeLineStyle(entity, i, metricKey) {
   if (entity.kind === 'region') {
     return { color: REGION_COLOR_BY_NAME[entity.id] || COMPARE_COLORS[i % COMPARE_COLORS.length], dash: [5, 3] };
   }
   if (entity.kind === 'size') {
     return { color: COMPARE_COLORS[i % COMPARE_COLORS.length], dash: [5, 3] };
+  }
+  if (metricKey && LATE_LINE_COLORS[metricKey]) {
+    return { color: LATE_LINE_COLORS[metricKey], dash: undefined };
   }
   if (entity.id === 'Statewide') {
     return { color: '#4a6678', dash: [6, 4] };
@@ -3387,14 +3538,14 @@ function placeLineStyle(entity, i) {
   return { color: COMPARE_COLORS[i % COMPARE_COLORS.length], dash: undefined };
 }
 
-function daysLineStyle(entity, pop, i) {
+function daysLineStyle(entity, pop, i, singlePlace) {
   const palette = pop === 'ssi' ? DAYS_SSI_COLORS : DAYS_ALL_COLORS;
   const color = palette[i % palette.length];
   if (entity.kind === 'region' || entity.kind === 'size') {
     return { color: color, dash: [5, 3] };
   }
   if (entity.id === 'Statewide') {
-    return { color: color, dash: [6, 4] };
+    return { color: color, dash: singlePlace ? undefined : [6, 4] };
   }
   if (pop === 'ssi') {
     return { color: color, dash: [4, 3] };
@@ -3442,7 +3593,8 @@ function buildTimelinessCharts() {
   geos.forEach((geo, gi) => {
     const monthly = labels.map(m => timelinessForEntity(geo, m));
     metrics.forEach((metric, mi) => {
-      const style = placeLineStyle(geo, gi * metrics.length + mi);
+      const singlePlace = geos.length === 1 && geo.kind !== 'region' && geo.kind !== 'size';
+    const style = placeLineStyle(geo, gi * metrics.length + mi, singlePlace ? metric.key : null);
       series.push({
         geo: geo,
         metric: metric,
@@ -3476,10 +3628,11 @@ function buildTimelinessCharts() {
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false, axis: 'x' },
-      layout: { padding: { top: 8, bottom: 30 } },
+      layout: { padding: { top: 8, right: 52, bottom: 30 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: true,
+        endpointLabels: { percent: true },
         tooltip: {
           enabled: false,
           external: hoverTooltipExternal('lateChartHover', 'above', idx => lateHoverExtra(series, idx)),
@@ -3507,7 +3660,9 @@ function buildTimelinessCharts() {
   CalFreshDownload.publish(document.getElementById('latePlotTitle'), chart, {
     family: 'timeliness',
     title: document.getElementById('latePlotTitle').textContent,
-    selection: [document.getElementById('latePlotTitle').textContent],
+    subtitle: document.getElementById('timelinessCaption').textContent,
+    selection: [document.getElementById('timelinessCaption').textContent],
+    pngNotes: ['Higher is later.'],
     chartKind: 'line',
     valueFormat: 'percent',
     categoryHeader: 'Month'
@@ -3530,10 +3685,14 @@ function buildTimelinessCharts() {
     return row;
   }));
   buildDaysChart(labels, geos, counties, regions, sizes);
-  if (timelinessClock === 'applications' && daysBucketOpen) buildDaysBucketCharts(labels, geos);
+  if (timelinessClock === 'applications') buildDaysBucketCharts(labels, geos);
+  else {
+    daysBucketCharts.forEach(c => c.destroy());
+    daysBucketCharts.length = 0;
+  }
   requestAnimationFrame(() => {
     timelinessCharts.forEach(c => c.resize());
-    daysBucketCharts.forEach(c => c.resize());
+    daysBucketCharts.forEach(c => { if (c.canvas && c.canvas.offsetParent) c.resize(); });
   });
 }
 
@@ -3603,7 +3762,7 @@ function buildDaysChart(labels, geos, counties, regions, sizes) {
     pops.forEach(pop => {
       series.push({
         label: daysSeriesLabel(geo, pop, geos, pops),
-        style: daysLineStyle(geo, pop, gi),
+        style: daysLineStyle(geo, pop, gi, geos.length === 1),
         monthly: labels.map(m => daysForEntity(geo, m, pop))
       });
     });
@@ -3630,10 +3789,11 @@ function buildDaysChart(labels, geos, counties, regions, sizes) {
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false, axis: 'x' },
-      layout: { padding: { top: 8, bottom: 30 } },
+      layout: { padding: { top: 8, right: 52, bottom: 30 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: true,
+        endpointLabels: { percent: false },
         tooltip: {
           enabled: false,
           external: hoverTooltipExternal('daysChartHover', 'above', idx => daysHoverExtra(series, idx)),
@@ -3661,7 +3821,9 @@ function buildDaysChart(labels, geos, counties, regions, sizes) {
   CalFreshDownload.publish(document.getElementById('daysPlotTitle'), chart, {
     family: 'days',
     title: document.getElementById('daysPlotTitle').textContent,
-    selection: [document.getElementById('daysPlotTitle').textContent],
+    subtitle: document.getElementById('timelinessCaption').textContent,
+    selection: [document.getElementById('timelinessCaption').textContent],
+    pngNotes: ['Average days to process an application.'],
     chartKind: 'line',
     valueFormat: 'days',
     categoryHeader: 'Month'
@@ -3729,12 +3891,12 @@ function buildPercentStackChart(canvas, hoverId, labels, monthlyRows, stack, den
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false, axis: 'x' },
-      layout: { padding: { top: 8, bottom: 30 } },
+      layout: { padding: { top: 8, right: 48, bottom: 30 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: true,
         isolatedStackSlices: true,
-        stackBandLabels: true,
+        stackBandLabels: { endValues: true },
         tooltip: {
           enabled: false,
           external: hoverTooltipExternal(hoverId, 'above', idx =>
@@ -3805,6 +3967,16 @@ function buildRecertLagChart(labels, geos) {
 }
 
 function buildDaysBucketCharts(labels, geos) {
+  const body = document.getElementById('daysBucketBody');
+  const stageClosed = !!(body && body.hidden);
+  const prevStyle = stageClosed ? body.style.cssText : '';
+  if (stageClosed) {
+    const row = document.querySelector('#timelinessCard .timeliness-plots');
+    const width = (row && row.offsetWidth) || 880;
+    body.hidden = false;
+    body.style.cssText = 'position:fixed;left:-16000px;top:0;width:' + width + 'px;';
+  }
+  try {
   daysBucketCharts.forEach(c => c.destroy());
   daysBucketCharts.length = 0;
   clearHoverTooltip(document.getElementById('esBucketHover'));
@@ -3855,6 +4027,18 @@ function buildDaysBucketCharts(labels, geos) {
     valueFormat: 'percent',
     categoryHeader: 'Month'
   });
+  if (stageClosed) {
+    daysBucketCharts.forEach(c => {
+      c.options.animation = false;
+      c.update('none');
+    });
+  }
+  } finally {
+    if (stageClosed && body) {
+      body.style.cssText = prevStyle;
+      body.hidden = true;
+    }
+  }
 }
 
 function syncGeoRangeUi() {
@@ -4146,28 +4330,85 @@ window.addEventListener('resize', () => {
     areaCharts.forEach(c => c.resize());
     nestedCharts.forEach(c => c.resize());
     timelinessCharts.forEach(c => c.resize());
-    daysBucketCharts.forEach(c => c.resize());
+    daysBucketCharts.forEach(c => { if (c.canvas && c.canvas.offsetParent) c.resize(); });
     if (bucketChart) bucketChart.resize();
   });
 });
 
-function countyRowsForMonth(month) {
+let bucketWindow = 'month';
+const bucketPool = { start: null, end: null, sync: null };
+function bucketAvailableMonths() {
+  return DATA.months.filter(m => currentShares(countsForCounty('Statewide', m)));
+}
+function lineupMonths() {
+  if (bucketWindow !== 'range' || !bucketPool.start || !bucketPool.end) return [selectedBucketMonth];
+  const start = bucketPool.start <= bucketPool.end ? bucketPool.start : bucketPool.end;
+  const end = bucketPool.start <= bucketPool.end ? bucketPool.end : bucketPool.start;
+  return bucketAvailableMonths().filter(m => m >= start && m <= end);
+}
+function poolGapNote(used, asked) {
+  if (asked == null || used == null || used >= asked || asked <= 1) return '';
+  return used + ' of ' + asked + ' months had a reported total.';
+}
+function rangePhrase(start, end) {
+  if (!start || !end || start === end) return fmtMonth(start || end);
+  return fmtMonth(start) + '–' + fmtMonth(end);
+}
+function bucketWindowPhrase() {
+  if (bucketWindow !== 'range') return fmtMonth(selectedBucketMonth);
+  return rangePhrase(bucketPool.start, bucketPool.end);
+}
+function bucketWindowCaption() {
+  if (bucketWindow !== 'range') return fmtMonth(selectedBucketMonth);
+  return 'Pooled data ' + bucketWindowPhrase();
+}
+function pooledOutcomeCounts(county, months) {
+  const keys = ['disposed', 'approved', 'withdrawn', 'denied', 'ineligible', 'procedural', 'other'];
+  const sums = { estimated: {} };
+  keys.forEach(k => { sums[k] = 0; });
+  let pended = 0;
+  let sawPended = false;
+  let used = 0;
+  months.forEach(m => {
+    const counts = countsForCounty(county, m);
+    if (!counts || !currentShares(counts)) return;
+    used += 1;
+    keys.forEach(k => {
+      if (typeof counts[k] === 'number') sums[k] += counts[k];
+    });
+    if (counts.pended != null) { pended += counts.pended; sawPended = true; }
+    const est = counts.estimated || {};
+    Object.keys(est).forEach(k => { if (est[k]) sums.estimated[k] = true; });
+  });
+  if (!used || !sums.disposed) return null;
+  sums.pended = sawPended ? pended : null;
+  sums.monthsUsed = used;
+  sums.monthsAsked = months.length;
+  return sums;
+}
+function countsForCountyWindow(county) {
+  if (bucketWindow !== 'range') return countsForCounty(county, selectedBucketMonth);
+  return pooledOutcomeCounts(county, lineupMonths());
+}
+function countyRowsForMonth() {
   const rows = [];
-  const stateShares = currentShares(countsForCounty('Statewide', month));
+  const stateCounts = countsForCountyWindow('Statewide');
+  const stateShares = currentShares(stateCounts);
   if (stateShares) {
     rows.push({
       county: 'Statewide',
       size: null,
       kind: 'statewide',
       shares: stateShares,
-      counts: countsForCounty('Statewide', month)
+      counts: stateCounts
     });
   }
   DATA.all_counties.forEach(c => {
-    const shares = currentShares(countsForCounty(c, month));
+    const counts = countsForCountyWindow(c);
+    const shares = currentShares(counts);
     const size = DATA.county_meta[c] && DATA.county_meta[c].size;
     if (!shares || !size) return;
-    rows.push({ county: c, size, kind: 'county', shares, counts: countsForCounty(c, month) });
+    rows.push({ county: c, size, kind: 'county', shares, counts });
   });
   return rows;
 }
@@ -4208,12 +4449,145 @@ function populateBucketMonthSelect() {
   });
   selectedBucketMonth = keep;
   bucketMonthSelect.value = selectedBucketMonth;
+  if (bucketPool.sync) bucketPool.sync();
 }
 populateBucketMonthSelect();
 bucketMonthSelect.addEventListener('change', () => {
   selectedBucketMonth = bucketMonthSelect.value;
   buildBucketChart();
 });
+
+function bindPoolWindow(cfg) {
+  const showBtns = Array.from(cfg.root.querySelectorAll('[data-window]'));
+  const poolEl = cfg.poolEl;
+  const startSel = cfg.startSel;
+  const endSel = cfg.endSel;
+  const presetBtns = Array.from(poolEl.querySelectorAll('[data-pool]'));
+  const state = cfg.state;
+  function months() { return cfg.months(); }
+  function fillSelect(sel, value) {
+    const list = months();
+    const keep = list.includes(value) ? value : (list[list.length - 1] || '');
+    sel.replaceChildren();
+    list.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = fmtMonth(m);
+      sel.appendChild(opt);
+    });
+    if (keep) sel.value = keep;
+    return keep;
+  }
+  function monthOrd(m) {
+    return parseInt(m.slice(0, 4), 10) * 12 + parseInt(m.slice(5, 7), 10);
+  }
+  function presetWindow(n) {
+    const list = months();
+    if (!list.length) return null;
+    const end = list[list.length - 1];
+    if (n >= 12) {
+      const endOrd = monthOrd(end);
+      let start = list[0];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (endOrd - monthOrd(list[i]) <= 11) start = list[i];
+        else break;
+      }
+      return { start, end };
+    }
+    return { start: list[Math.max(0, list.length - n)], end };
+  }
+  function markPresets() {
+    presetBtns.forEach(btn => {
+      const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+      const on = !!(w && state.start === w.start && state.end === w.end);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applyRange(start, end) {
+    const list = months();
+    if (!list.length) return;
+    let i0 = list.indexOf(start);
+    let i1 = list.indexOf(end);
+    if (i0 < 0) i0 = 0;
+    if (i1 < 0) i1 = list.length - 1;
+    if (i0 > i1) {
+      const swap = i0;
+      i0 = i1;
+      i1 = swap;
+    }
+    state.start = list[i0];
+    state.end = list[i1];
+    startSel.value = state.start;
+    endSel.value = state.end;
+    markPresets();
+  }
+  function syncSelects() {
+    state.start = fillSelect(startSel, state.start);
+    state.end = fillSelect(endSel, state.end);
+    const list = months();
+    if (list.indexOf(state.start) > list.indexOf(state.end)) {
+      state.start = state.end;
+      startSel.value = state.start;
+    }
+    markPresets();
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    showBtns.forEach(btn => {
+      const on = btn.getAttribute('data-window') === mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (cfg.monthEl) cfg.monthEl.hidden = mode === 'range';
+    poolEl.hidden = mode !== 'range';
+    if (mode === 'range' && !state.picked) {
+      const w = presetWindow(12);
+      if (w) {
+        state.start = w.start;
+        state.end = w.end;
+      }
+      state.picked = true;
+    }
+    syncSelects();
+    cfg.rebuild();
+  }
+  showBtns.forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-window');
+    if (mode === state.mode) return;
+    setMode(mode);
+  }));
+  presetBtns.forEach(btn => btn.addEventListener('click', () => {
+    const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+    if (!w) return;
+    applyRange(w.start, w.end);
+    cfg.rebuild();
+  }));
+  startSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  endSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  state.sync = syncSelects;
+  syncSelects();
+}
+bindPoolWindow({
+  root: document.getElementById('bucketPool').parentElement,
+  poolEl: document.getElementById('bucketPool'),
+  monthEl: document.getElementById('bucketMonthControl'),
+  startSel: document.getElementById('bucketPoolStart'),
+  endSel: document.getElementById('bucketPoolEnd'),
+  state: bucketPool,
+  months: bucketAvailableMonths,
+  rebuild: () => {
+    bucketWindow = bucketPool.mode || 'month';
+    buildBucketChart();
+  }
+});
+bucketPool.mode = 'month';
 
 let bucketChart;
 let groupByMode = 'size';
@@ -4313,33 +4687,39 @@ function updateBucketFiltersSummary() {
   el.textContent = names.length ? names.join(', ') : 'All counties';
 }
 
-function buildBucketChart() {
-  updateBucketFiltersSummary();
-  document.getElementById('bucketSub').textContent = fmtMonth(selectedBucketMonth);
+function buildBucketChart(dest) {
+  const silent = !!(dest && dest.silent);
   const studentMix = populationMode === 'students';
   const ssiMix = populationMode === 'ssi';
-  document.getElementById('bucketTitle').textContent =
-    'Application Outcomes Monthly Snapshot by County';
+  if (!silent) {
+  updateBucketFiltersSummary();
+  document.getElementById('bucketSub').textContent = bucketWindowCaption();
+  document.getElementById('bucketTitle').textContent = bucketWindow === 'range'
+    ? 'Application Outcomes by County'
+    : 'Application Outcomes Monthly Snapshot by County';
   const snapshotPop = studentMix ? 'College student applications'
     : (ssiMix ? 'SSI household applications' : null);
   document.getElementById('bucketPlotTitle').textContent =
     document.getElementById('bucketTitle').textContent +
     (snapshotPop ? ' — ' + snapshotPop : '') +
-    ' — ' + fmtMonth(selectedBucketMonth);
+    ' — ' + bucketWindowPhrase();
+  }
   const selectedRegions = Array.from(regionFilterEl.selectedOptions).map(o => o.value);
   const selectedSizes = Array.from(sizeFilterEl.selectedOptions).map(o => o.value);
   const selectedCounties = Array.from(countyFilterEl.selectedOptions).map(o => o.value);
-  const filteredRows = countyRowsForMonth(selectedBucketMonth).filter(r => {
+  const filteredRows = countyRowsForMonth().filter(r => {
     if (r.kind === 'statewide') return true;
     return (selectedRegions.length === 0 || selectedRegions.includes(COUNTY_REGIONS[r.county])) &&
       (selectedSizes.length === 0 || selectedSizes.includes(r.size)) &&
       (selectedCounties.length === 0 || selectedCounties.includes(r.county));
   });
   const groupLabel = GROUP_COL_LABELS[groupByMode] || 'Group';
+  if (!silent) {
   const bucketHead = document.querySelector('#bucketChartTable thead tr');
   bucketHead.innerHTML = '<th scope="col">County</th>' +
     '<th scope="col" id="bucketGroupColHeader">' + groupLabel + '</th>' +
     STACK.map(s => '<th scope="col">' + s.label + '</th>').join('');
+  }
 
   const mergedLabels = [];
   const mergedRows = [];
@@ -4416,14 +4796,26 @@ function buildBucketChart() {
       });
     }
   });
+  if (groupLineDatasets.length && groupByMode !== 'none') {
+    const grouping = groupByMode === 'region' ? 'Region' : 'county size';
+    const metric = sortByMode === 'procedural'
+      ? 'Aggregate procedural denial rate'
+      : 'Aggregate approval rate';
+    groupLineDatasets[0]._legendName = metric + ' (' + grouping + ')';
+    for (let i = 1; i < groupLineDatasets.length; i++) groupLineDatasets[i]._pngLegendSkip = true;
+  }
 
-  if (bucketChart) bucketChart.destroy();
-  clearHoverTooltip(document.getElementById('bucketChartHover'));
-  bucketChart = new Chart(document.getElementById('bucketChart'), {
+  const chartCanvas = (dest && dest.canvas) || document.getElementById('bucketChart');
+  if (!silent) {
+    if (bucketChart) bucketChart.destroy();
+    clearHoverTooltip(document.getElementById('bucketChartHover'));
+  }
+  const nextChart = new Chart(chartCanvas, {
     type: 'bar',
     data: { labels: mergedLabels, datasets: [...stackDatasets, ...groupLineDatasets] },
     options: {
       responsive: true, maintainAspectRatio: false,
+      ...(silent ? { animation: false } : {}),
       interaction: { mode: 'index', intersect: false, axis: 'x' },
       layout: { padding: { top: 95 } },
       plugins: {
@@ -4432,11 +4824,17 @@ function buildBucketChart() {
           enabled: false,
           external: hoverTooltipExternal('bucketChartHover', 'above', idx => {
             const meta = POPULATION_META[populationMode] || POPULATION_META.all;
-            return shareHoverExtra(
-              mergedRows[idx] && mergedRows[idx].counts,
-              STACK,
-              meta.mixDenom
-            );
+            const counts = mergedRows[idx] && mergedRows[idx].counts;
+            const extra = shareHoverExtra(counts, STACK, meta.mixDenom) || {};
+            if (bucketWindow === 'range' && extra.footer && extra.footer.indexOf('this report month') !== -1) {
+              extra.footer = 'Some data has been masked in this range; %s are estimates.';
+            }
+            const gap = counts && poolGapNote(counts.monthsUsed, counts.monthsAsked);
+            if (gap) extra.footer = extra.footer ? extra.footer + ' ' + gap : gap;
+            const when = bucketWindowPhrase();
+            if (when) extra.note = extra.note ? when + '. ' + extra.note : when;
+            if (!extra.note && !extra.footer) return null;
+            return extra;
           }),
           itemSort: (a, b) => {
             const order = STACK.map(s => s.label);
@@ -4460,6 +4858,8 @@ function buildBucketChart() {
     }
   });
 
+  if (silent) return nextChart;
+  bucketChart = nextChart;
   renderAccessibleTable(document.querySelector('#bucketChartTable tbody'), mergedRows.map(r => [
     countyBarLabel(r.county),
     r.kind === 'statewide' ? 'California' :
@@ -4475,7 +4875,10 @@ function buildBucketChart() {
   const popCaption = populationMode === 'students' ? 'college student applications, '
     : (populationMode === 'ssi' ? 'SSI household applications, ' : '');
   document.querySelector('#bucketChartTable caption').textContent =
-    'Application outcomes monthly snapshot by county, ' + popCaption + groupCaption + ', ' + sortCaption;
+    (bucketWindow === 'range'
+      ? 'Application outcomes by county, pooled data ' + bucketWindowPhrase() + ', '
+      : 'Application outcomes monthly snapshot by county, ') +
+    popCaption + groupCaption + ', ' + sortCaption;
   CalFreshDownload.publish(document.getElementById('bucketPlotTitle'), bucketChart, {
     family: 'outcomeBars',
     title: document.getElementById('bucketPlotTitle').textContent,
@@ -4483,8 +4886,75 @@ function buildBucketChart() {
     chartKind: 'column',
     stacked: true,
     valueFormat: 'percent',
-    categoryHeader: 'County'
+    categoryHeader: 'County',
+    groupLabel: 'PNG image, all Populations',
+    groupCapture: captureBucketPopulations
   });
+}
+
+const BUCKET_POPULATIONS = [
+  ['all', 'All applications'],
+  ['students', 'College student applications'],
+  ['ssi', 'SSI household applications']
+];
+
+async function captureBucketPopulations() {
+  const savedMode = populationMode;
+  const savedStack = STACK;
+  const savedSort = sortByMode;
+  const liveHolder = document.getElementById('bucketChartHolder');
+  const width = (liveHolder && liveHolder.offsetWidth) || 900;
+  const monthLabel = bucketWindowCaption();
+  const sheet = document.createElement('div');
+  sheet.className = 'chart-png-sheet';
+  sheet.style.cssText = 'display:flex;flex-direction:column;gap:20px;width:' + width + 'px;';
+  const stage = document.createElement('div');
+  stage.setAttribute('aria-hidden', 'true');
+  stage.style.cssText = 'position:fixed;left:-16000px;top:0;width:' + width + 'px;background:#fff;';
+  stage.appendChild(sheet);
+  document.body.appendChild(stage);
+  const charts = [];
+  try {
+    BUCKET_POPULATIONS.forEach(([mode, label]) => {
+      populationMode = mode;
+      STACK = stackFor(mode);
+      if (mode === 'ssi' && savedSort === 'procedural') sortByMode = 'approved';
+      else sortByMode = savedSort;
+      const plot = document.createElement('div');
+      plot.className = 'chart-plot';
+      plot.innerHTML =
+        '<h3 class="chart-plot-title"><span class="chart-plot-metric"></span></h3>' +
+        '<p class="caption"></p>' +
+        '<div class="chart-holder" style="height:420px;position:relative"><canvas></canvas></div>';
+      plot.querySelector('.chart-plot-metric').textContent =
+        (bucketWindow === 'range'
+          ? 'Application Outcomes by County — '
+          : 'Application Outcomes Monthly Snapshot by County — ') + label;
+      plot.querySelector('.caption').textContent = monthLabel;
+      plot.setAttribute('data-png-source', mode === 'all' ? 'CF296' : 'CDSS Data Dashboard');
+      sheet.appendChild(plot);
+      charts.push(buildBucketChart({ canvas: plot.querySelector('canvas'), silent: true }));
+    });
+  } catch (err) {
+    charts.forEach(chart => { if (chart) chart.destroy(); });
+    stage.remove();
+    throw err;
+  } finally {
+    populationMode = savedMode;
+    STACK = savedStack;
+    sortByMode = savedSort;
+  }
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  charts.forEach(chart => { if (chart) chart.resize(); });
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  return {
+    sheet: sheet,
+    width: width,
+    cleanup: () => {
+      charts.forEach(chart => { if (chart) chart.destroy(); });
+      stage.remove();
+    }
+  };
 }
 
 const bucketFilters = document.getElementById('bucketFilters');

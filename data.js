@@ -1230,13 +1230,13 @@ function buildDashboardData(payload) {
     });
   });
 
-  let latest_complete_month = months[months.length - 1] || null;
-  for (let i = months.length - 1; i >= 0; i--) {
-    if (series.Statewide && series.Statewide.persons[months[i]] != null) {
-      latest_complete_month = months[i];
-      break;
-    }
+  // A trailing month can exist in the file with every county blank. Keep the
+  // axis on the last month that has statewide CalFresh persons, so a held
+  // quarterly or annual line does not look like a new monthly reading.
+  while (months.length && !(series.Statewide && series.Statewide.persons[months[months.length - 1]] != null)) {
+    months.pop();
   }
+  const latest_complete_month = months[months.length - 1] || null;
 
   const ranked = all_counties
     .map(c => ({ c: c, h: series[c].households[latest_complete_month] || 0 }))

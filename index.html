@@ -5,13 +5,13 @@
 <title>Participation Trends — CalFresh Data Explorer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
-<script src="data.js"></script>
-<script src="download.js?v=20261201c"></script>
+<script src="data.js?v=20261209"></script>
+<script src="download.js?v=20261215e"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="quirk.css">
-<link rel="stylesheet" href="views.css">
+<link rel="stylesheet" href="views.css?v=20261209">
 <style>
   :root {
     --ink: #1f2430;
@@ -511,6 +511,9 @@
   }
   .layers-caveat.show { display: block; }
   .groupby-control { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .groupby-control[hidden], .pool-window[hidden] { display: none !important; }
+  .pool-bound { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); }
+  .pool-bound select { font: inherit; }
   .groupby-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
   .chart-legend { display: flex; gap: 16px; margin-left: auto; font-size: 11px; color: var(--muted); align-items: center; flex-wrap: wrap; }
   .legend-item { display: inline-flex; align-items: center; }
@@ -623,7 +626,7 @@
     /* Range slider and multiselect boxes don't render usefully on paper --
        hide the interactive controls, the "Showing" text label already states
        the active date range as plain text. */
-    .range-slider, .range-btn, .range-hint, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog, .site-nav-tour { display: none; }
+    .range-slider, .range-btn, .range-hint, .pool-window, .shared-filters-toggle, .drill-toggle, .chart-hover, .quirk-doodle, .quirk-dialog, .site-nav-tour { display: none; }
     .county-map path, .map-scale, .map-legend-swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .shared-controls-body { display: block !important; }
     .compact-filters .time-range-header .time-range-label { display: inline !important; }
@@ -768,7 +771,7 @@
 
   <div class="charts-row">
     <div class="card link-a">
-      <div class="chart-plot">
+      <div class="chart-plot" data-download-sets="participation-top participation-all">
         <h2 id="totalTitle">Total CalFresh Participants</h2>
         <p class="caption" id="totalCaption">California, monthly persons, 2014–2026</p>
         <div class="line-legend" id="totalLineLegend" hidden role="group" aria-label="Chart lines"></div>
@@ -818,7 +821,7 @@
       </table>
     </div>
     <div class="card link-a">
-      <div class="chart-plot">
+      <div class="chart-plot" data-download-sets="participation-top participation-all">
         <div class="yoy-title-row">
           <h2 id="yoyTitle">Annual % Change in CalFresh Participants</h2>
           <button type="button" id="yoyPeriodBtn" class="range-btn">Show Quarterly Change</button>
@@ -857,9 +860,26 @@
       <button type="button" id="bucketPeriodBtn" class="range-btn">Show Quarterly Change</button>
       <button type="button" id="bucketMapBtn" class="range-btn" aria-pressed="false" aria-controls="bucketMapWrap">Show this as a map</button>
     </div>
-    <div class="groupby-control">
+    <div class="groupby-control" role="group" aria-label="Show">
+      <span class="groupby-label">Show</span>
+      <button type="button" class="range-btn groupby-btn active" data-window="month" aria-pressed="true">One month</button>
+      <button type="button" class="range-btn groupby-btn" data-window="range" aria-pressed="false">Date range</button>
+      <span class="info-tip">
+        <button type="button" class="info-tip-btn" aria-expanded="false" aria-controls="bucketWindowTip" aria-label="About pooling months">i</button>
+        <span id="bucketWindowTip" class="info-tip-bubble" role="tooltip">Date range compares total persons in those months with the same months a year earlier, or three months earlier. It is not an average of the monthly percentages. The buttons stop at a year. From and through can be any months in the list. A month missing either side of the comparison is left out.</span>
+      </span>
+    </div>
+    <div class="groupby-control" id="bucketMonthControl">
       <span class="groupby-label">Month</span>
       <select id="bucketMonthSelect"></select>
+    </div>
+    <div class="groupby-control pool-window" id="bucketPool" hidden>
+      <span class="groupby-label">Pool</span>
+      <button type="button" class="range-btn" data-pool="3" aria-pressed="false">Last 3 months</button>
+      <button type="button" class="range-btn" data-pool="6" aria-pressed="false">Last 6 months</button>
+      <button type="button" class="range-btn" data-pool="12" aria-pressed="false">Last year</button>
+      <label class="pool-bound">From <select id="bucketPoolStart" aria-label="Start month"></select></label>
+      <label class="pool-bound">through <select id="bucketPoolEnd" aria-label="End month"></select></label>
     </div>
     <div class="groupby-control">
       <span class="groupby-label">Group by</span>
@@ -904,7 +924,7 @@
         </div>
       </div>
     </div>
-    <div class="chart-plot">
+    <div class="chart-plot" data-download-sets="participation-all">
       <h3 class="chart-plot-title" id="bucketPlotTitle">Annual % Change in CalFresh Participation by County</h3>
       <p class="caption" id="bucketSub"></p>
       <div class="chart-hover" id="bucketChartHover" aria-live="polite"></div>
@@ -1061,6 +1081,7 @@
       <li>SNB (Supplemental Nutrition Benefit) people are already inside the CalFresh persons total — a subset. TNB (Transitional Nutrition Benefit) people are not on CF 256 and are not inside that total — extra people. One SNB / TNB toggle stacks them (SNB bottom, TNB top). SNB/TNB dollars are likewise excluded from issuance totals until that toggle is on.</li>
       <li>Unemployment rate is EDD county unemployment, not seasonally adjusted. It shares the right axis with $ Issued; checking one turns the other off.</li>
       <li>Annual % change is versus the same month a year earlier. Quarterly % change is versus three months earlier — not a calendar-quarter average. The two % change charts keep their own Annual / Quarterly setting.</li>
+      <li>The county lineup defaults to one month. Date range compares total persons in those months with total persons in the comparison months (the same months a year earlier, or three months earlier). It is not an average of the monthly percentages. The buttons stop at a year. From and through can be any months in the list. A month missing either side is left out of that county. The map uses the same window.</li>
       <li>Caseload movement is certified cases from CF296, not the same as Total Participants (households and persons who participated that month, from the CDSS Data Dashboard Monthly tab). Each figure is in the month CDSS reported it. Other approvals and reinstated cases typically offset discontinuances from the prior month.</li>
       <li>ICT in is an inter-county transfer into this county. Transfers out are already inside discontinuances. CDSS does not publish a separate ICT-out count.</li>
       <li id="reportingGapsNote" hidden></li>
@@ -1086,6 +1107,10 @@
         <li>When Part C Total is starred, it is recovered from PACF + NACF. A starred PACF or NACF part is plotted as 5.</li>
         <li>Other approvals are typically rescinded discontinuances. They offset prior-month Item 7, and they stay in the report month.</li>
         <li>ICT in is Item 5.c (incoming only). ICT outs are inside Item 7; CF296 has no ICT-out cell. Statewide, ICT in and those outs should cancel in the net.</li>
+      </ul>
+      <h3 class="footer-wonk-h">County lineup date range</h3>
+      <ul class="footer-notes">
+        <li>Pooled annual % change = sum of persons in the selected months ÷ sum of persons in those months one year earlier − 1. Quarterly uses each month’s count from three months earlier. Group lines sum the member counties the same way. The California line uses the statewide persons series.</li>
       </ul>
       <h3 class="footer-wonk-h">One-month reporting holes</h3>
       <ul class="footer-notes">
@@ -1207,6 +1232,19 @@ function fmtMonth(m) {
   const [y, mo] = m.split('-');
   const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   return names[parseInt(mo,10)-1] + ' ' + y;
+}
+function fmtPersonsCompact(v, places) {
+  const n = Number(v);
+  if (!isFinite(n)) return '';
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1000000) {
+    const digits = places == null ? 1 : places;
+    let text = (abs / 1000000).toFixed(digits).replace(/\.?0+$/, '');
+    return sign + text + 'M';
+  }
+  if (abs >= 1000) return sign + Math.round(abs / 1000) + 'K';
+  return sign + String(Math.round(abs));
 }
 function fmtCount(v) {
   if (v == null || isNaN(v)) return 'n/a';
@@ -1554,6 +1592,30 @@ function computeCountSeries(memberCounties, months, getValue) {
   });
 }
 
+function placeMembershipNotes(regions, sizes) {
+  const notes = [];
+  (regions || []).forEach(region => {
+    const members = regionMemberCounties(region);
+    if (members.length) notes.push(region + ' includes ' + members.join(', ') + '.');
+  });
+  (sizes || []).forEach(size => {
+    const members = sizeMemberCounties(size);
+    const meaning = size === 'X-Large' ? 'the 6 largest counties by CalFresh households'
+      : size === 'Large' ? 'more than 25,000 CalFresh households'
+      : size === 'Medium' ? '5,000 to 25,000 CalFresh households'
+      : 'fewer than 5,000 CalFresh households';
+    notes.push((SIZE_DISPLAY[size] || size) + ' is ' + meaning + (members.length ? ': ' + members.join(', ') : '') + '.');
+  });
+  return notes;
+}
+function layerDownloadNotes() {
+  const notes = [];
+  const caveat = document.getElementById('layersCaveat');
+  const defs = document.getElementById('layersDefs');
+  if (caveat && caveat.classList.contains('show') && caveat.textContent.trim()) notes.push(caveat.textContent.trim());
+  if (defs && !defs.hidden && defs.textContent.trim()) notes.push(defs.textContent.trim());
+  return notes;
+}
 function regionMemberCounties(region, sizes) {
   let members = DATA.all_counties.filter(c => COUNTY_REGIONS[c] === region);
   if (sizes && sizes.length) {
@@ -1847,7 +1909,7 @@ const firstLastLabelPlugin = {
     });
 
     layoutColumn(firstCandidates, true);
-    layoutColumn(lastCandidates, false);
+    layoutColumn(lastCandidates, true);
   }
 };
 Chart.register(firstLastLabelPlugin);
@@ -2104,7 +2166,61 @@ const stackBandLabelPlugin = {
         });
       }
     }
-    data.datasets.forEach((d, i) => {
+    if (cfg.endValues && stacked.length && n) {
+      let endIdx = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        if (stacked.some(d => d.data[i] != null && d.data[i] !== 0)) { endIdx = i; break; }
+      }
+      if (endIdx !== -1) {
+        const asPct = y.max === 100 && y.min === 0;
+        let pos = 0;
+        let neg = 0;
+        const rows = [];
+        stacked.forEach(d => {
+          const v = d.data[endIdx];
+          if (v == null || v === 0) return;
+          const from = v >= 0 ? pos : neg;
+          const to = from + v;
+          if (v >= 0) pos = to;
+          else neg = to;
+          const abs = Math.abs(v);
+          const num = asPct
+            ? ((Math.round(abs * 10) / 10) % 1 ? (Math.round(abs * 10) / 10).toFixed(1) : String(Math.round(abs))) + '%'
+            : Math.round(abs).toLocaleString('en-US');
+          rows.push({
+            y: (y.getPixelForValue(from) + y.getPixelForValue(to)) / 2,
+            text: (d.bandLabel || d.label || '') + ' ' + num
+          });
+        });
+        data.datasets.forEach((d, i) => {
+          if (!d.lineLabel || !chart.isDatasetVisible(i)) return;
+          const v = d.data[endIdx];
+          if (v == null) return;
+          const scale = chart.scales[d.yAxisID || 'y'] || y;
+          const num = (v > 0 ? '+' : '') + Math.round(v).toLocaleString('en-US');
+          rows.push({ y: scale.getPixelForValue(v), text: d.lineLabel + ' ' + num });
+        });
+        rows.sort((a, b) => a.y - b.y);
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+        ctx.fillStyle = '#1f2430';
+        ctx.strokeStyle = '#8B9AAB';
+        ctx.lineWidth = 1;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        let prev = -Infinity;
+        const px = x.getPixelForValue(endIdx);
+        rows.forEach(row => {
+          const ly = Math.max(row.y, prev + 13);
+          prev = ly;
+          ctx.beginPath();
+          ctx.moveTo(Math.min(px + 4, chartArea.right), row.y);
+          ctx.lineTo(chartArea.right + 6, ly);
+          ctx.stroke();
+          ctx.fillText(row.text, chartArea.right + 8, ly);
+        });
+      }
+    }
+    if (!cfg.endValues) data.datasets.forEach((d, i) => {
       if (!d.lineLabel || !chart.isDatasetVisible(i)) return;
       const scale = chart.scales[d.yAxisID || 'y'];
       if (!scale) return;
@@ -2430,9 +2546,11 @@ function buildMovementCharts() {
   panes.forEach((pane, pi) => {
     const wrap = document.createElement('div');
     wrap.className = 'area-pane chart-plot';
+    wrap.setAttribute('data-download-sets', 'participation-all');
     const title = document.createElement('h3');
     title.className = 'chart-plot-title';
     title.textContent = pane.title;
+    title.setAttribute('data-download-title', 'Caseload movement');
     const hover = document.createElement('div');
     hover.className = 'chart-hover';
     hover.id = 'movementHover' + pi;
@@ -2495,12 +2613,12 @@ function buildMovementCharts() {
       options: {
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false, axis: 'x' },
-        layout: { padding: { top: 8, bottom: 30 } },
+        layout: { padding: { top: 8, right: 168, bottom: 30 } },
         plugins: {
           legend: { display: false },
           monthYearAxis: true,
           isolatedStackSlices: true,
-          stackBandLabels: true,
+          stackBandLabels: { endValues: true },
           tooltip: {
             enabled: false,
             external: hoverTooltipExternal('movementHover' + pi, 'above'),
@@ -2542,13 +2660,19 @@ function buildMovementCharts() {
         }
       }
     });
+    const movementRange = labels.length
+      ? fmtMonth(labels[0]) + ' – ' + fmtMonth(labels[labels.length - 1])
+      : '';
     CalFreshDownload.publish(title, chart, {
       family: 'movement',
-      title: title.textContent,
-      selection: [document.getElementById('movementCaption').textContent],
+      title: 'Caseload movement',
+      subtitle: [pane.title, movementRange].filter(Boolean).join(' · '),
+      selection: [pane.title, movementRange].filter(Boolean),
       chartKind: 'column',
       stacked: true,
-      categoryHeader: 'Month'
+      categoryHeader: 'Month',
+      pngNotes: ['Certified cases added and discontinued. Net is additions minus discontinuances.'].concat(placeMembershipNotes(regions, sizes)),
+      extraNotes: placeMembershipNotes(regions, sizes)
     });
     movementCharts.push(chart);
   });
@@ -2876,7 +3000,7 @@ function statewideComparePersonsDataset(labels) {
     spanGaps: false,
     order: 4,
     _firstLast: true,
-    _labelFormat: v => (v/1000).toFixed(1) + 'K'
+    _labelFormat: v => fmtPersonsCompact(v, 2)
   };
 }
 function statewideCompareYoyDataset(labels) {
@@ -3029,7 +3153,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 3,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
       datasets.push({
         label: 'CFAP',
@@ -3044,7 +3168,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 3,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
       caveats.push('CFAP restacks All Participants into federal SNAP and CFAP for California — same people, not extra. One person is on one program or the other, not both.');
     } else if (showTotal) {
@@ -3063,7 +3187,8 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 3,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _legendName: 'All participants',
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     }
 
@@ -3081,7 +3206,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 2,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     }
 
@@ -3101,7 +3226,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 2,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
       datasets.push({
         label: 'TNB',
@@ -3116,7 +3241,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 2,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     }
 
@@ -3150,7 +3275,7 @@ function buildTotalChart(counties, regions, sizes) {
         _valueKind: isPct ? 'percent' : (isY1 ? 'dollars' : 'count'),
         _labelFormat: isPct
           ? (v => v.toFixed(1) + '%')
-          : (isY1 ? fmtDollarsAbbrev : (v => (v/1000).toFixed(1) + 'K')),
+          : (isY1 ? fmtDollarsAbbrev : (v => fmtPersonsCompact(v, 2))),
         _exportObserved: isQuarterly ? overlayObserved(layer, singleCounty, singleRegion, labels) : null
       });
       if (isQuarterly) cadenceClauses.push(quarterlyPhrases[key] || (layer.label + ' on a quarterly basis'));
@@ -3173,7 +3298,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 3,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     });
     if (!drillActive) regions.forEach(r => {
@@ -3192,7 +3317,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 3,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     });
     sizes.forEach(s => {
@@ -3211,7 +3336,7 @@ function buildTotalChart(counties, regions, sizes) {
         spanGaps: false,
         order: 2,
         _firstLast: true,
-        _labelFormat: v => (v/1000).toFixed(1) + 'K'
+        _labelFormat: v => fmtPersonsCompact(v, 2)
       });
     });
   }
@@ -3281,7 +3406,7 @@ function buildTotalChart(counties, regions, sizes) {
       // so hovering anywhere near a line's x-position triggers its tooltip
       // (Diana flagged this as hard to trigger, 2026-08-13).
       interaction: { mode: 'nearest', intersect: false, axis: 'x' },
-      layout: { padding: { top: 12, bottom: 30 } },
+      layout: { padding: { top: 12, right: 72, bottom: 30 } },
       plugins: {
         // Participant Types checkboxes already label every series in single-entity
         // mode. In multi-entity comparison mode those checkboxes are locked, so
@@ -3344,7 +3469,7 @@ function buildTotalChart(counties, regions, sizes) {
       },
       scales: {
         x: { ticks: { display: false }, grid: { display: false } },
-        y: { stacked: !!(singleFocus && (ageBandMode || activeOverlays.snb_tnb || (cfapMode && showTotal && !ageBandMode && canShowCfap(singleCounty, singleRegion)))), min: 0, max: yMax, ticks: { stepSize: yStep, callback: v => (v/1000) + 'K' }, grid: { color: '#f0f0f0' } },
+        y: { stacked: !!(singleFocus && (ageBandMode || activeOverlays.snb_tnb || (cfapMode && showTotal && !ageBandMode && canShowCfap(singleCounty, singleRegion)))), min: 0, max: yMax, ticks: { stepSize: yStep, callback: v => fmtPersonsCompact(v) }, grid: { color: '#f0f0f0' } },
         ...(y1Dataset ? {
           y1: {
             position: 'right', min: 0, max: y1Max,
@@ -3409,13 +3534,17 @@ function buildTotalChart(counties, regions, sizes) {
       (ds._valueKind === 'percent' ? Number(ds.data[i]).toFixed(1) + '%' :
       (ds.yAxisID === 'y1' || ds._valueKind === 'dollars' ? fmtDollarsFull(ds.data[i]) : Math.round(ds.data[i]).toLocaleString('en-US'))))
   ]));
+  const totalNotes = layerDownloadNotes().concat(placeMembershipNotes(regions, sizes));
   CalFreshDownload.publish(document.getElementById('totalTitle'), totalChart, {
     family: 'participation',
     title: document.getElementById('totalTitle').textContent,
     subtitle: document.getElementById('totalCaption').textContent,
     selection: [document.getElementById('totalCaption').textContent],
     chartKind: 'line',
-    categoryHeader: 'Month'
+    categoryHeader: 'Month',
+    pngNotes: totalNotes,
+    extraNotes: totalNotes,
+    legendDates: true
   });
 }
 
@@ -3547,7 +3676,7 @@ function buildYoyChart(counties, regions, sizes) {
       // so hovering anywhere near a line's x-position triggers its tooltip
       // (Diana flagged this as hard to trigger, 2026-08-13).
       interaction: { mode: 'nearest', intersect: false, axis: 'x' },
-      layout: { padding: { top: 12, bottom: 30 } },
+      layout: { padding: { top: 12, right: 72, bottom: 30 } },
       plugins: {
         legend: { display: false },
         monthYearAxis: true,
@@ -3604,13 +3733,16 @@ function buildYoyChart(counties, regions, sizes) {
       return v === null || v === undefined ? 'n/a' : v.toFixed(1) + '%';
     })
   ]));
+  const yoyNotes = placeMembershipNotes(regions, sizes);
   CalFreshDownload.publish(document.getElementById('yoyTitle'), yoyChart, {
     family: 'yoy',
     title: document.getElementById('yoyTitle').textContent,
     selection: [document.getElementById('yoyCaption').textContent],
     chartKind: 'line',
     valueFormat: 'percent',
-    categoryHeader: 'Month'
+    categoryHeader: 'Month',
+    pngNotes: yoyNotes,
+    extraNotes: yoyNotes
   });
 }
 
@@ -4050,6 +4182,112 @@ function bucketPriorMonth(month) {
 function bucketRate(county, month) {
   return changePct(county, month, bucketPeriod);
 }
+let bucketWindow = 'month';
+const bucketPool = { mode: 'month', start: null, end: null, sync: null };
+function bucketAvailableMonths() {
+  return DATA.months.filter(m => {
+    const v = bucketRate('Statewide', m);
+    return v !== null && v !== undefined;
+  });
+}
+function lineupMonths() {
+  if (bucketWindow !== 'range' || !bucketPool.start || !bucketPool.end) return [selectedBucketMonth];
+  const start = bucketPool.start <= bucketPool.end ? bucketPool.start : bucketPool.end;
+  const end = bucketPool.start <= bucketPool.end ? bucketPool.end : bucketPool.start;
+  return bucketAvailableMonths().filter(m => m >= start && m <= end);
+}
+function poolGapNote(used, asked) {
+  if (asked == null || used == null || used >= asked || asked <= 1) return '';
+  return used + ' of ' + asked + ' months';
+}
+function personsPair(county, month) {
+  const s = DATA.series[county];
+  if (!s || !s.persons) return null;
+  const prior = bucketPriorMonth(month);
+  const cur = s.persons[month];
+  const pri = s.persons[prior];
+  if (cur == null || pri == null || pri === 0) return null;
+  return { cur: cur, pri: pri };
+}
+function pooledPersonsChange(counties, months) {
+  let curSum = 0;
+  let priSum = 0;
+  let n = 0;
+  counties.forEach(county => {
+    months.forEach(month => {
+      const pair = personsPair(county, month);
+      if (!pair) return;
+      curSum += pair.cur;
+      priSum += pair.pri;
+      n += 1;
+    });
+  });
+  if (!n || !priSum) return null;
+  return { rate: (curSum / priSum - 1) * 100, monthsUsed: n };
+}
+function countyChange(county, month) {
+  if (bucketWindow !== 'range') {
+    const yoy = bucketRate(county, month);
+    if (yoy === null || yoy === undefined) return null;
+    return { yoy: yoy, monthsUsed: 1, monthsAsked: 1 };
+  }
+  const months = lineupMonths();
+  const pack = pooledPersonsChange([county], months);
+  if (!pack) return null;
+  return { yoy: pack.rate, monthsUsed: pack.monthsUsed, monthsAsked: months.length };
+}
+function aggregateChangeRate(rows) {
+  if (bucketWindow === 'range') {
+    const pack = pooledPersonsChange(rows.map(r => r.county), lineupMonths());
+    return pack ? pack.rate : null;
+  }
+  return computeAggregateRate(rows, selectedBucketMonth, bucketPriorMonth(selectedBucketMonth));
+}
+function statewideChangeRate() {
+  if (bucketWindow !== 'range') return bucketRate('Statewide', selectedBucketMonth);
+  const pack = pooledPersonsChange(['Statewide'], lineupMonths());
+  return pack ? pack.rate : null;
+}
+const FULL_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function monthNameYear(m) {
+  const [y, mo] = String(m || '').split('-');
+  const name = FULL_MONTHS[parseInt(mo, 10) - 1];
+  return name ? name + ' ' + y : '';
+}
+// "July 2026", or "January - March 2026" when both ends fall in one year.
+function windowPhrase(start, end) {
+  if (!start) return '';
+  if (!end || start === end) return monthNameYear(start);
+  const [y1, m1] = start.split('-');
+  const [y2, m2] = end.split('-');
+  const left = FULL_MONTHS[parseInt(m1, 10) - 1];
+  const right = FULL_MONTHS[parseInt(m2, 10) - 1];
+  if (!left || !right) return monthNameYear(start);
+  if (y1 === y2) return left + ' - ' + right + ' ' + y1;
+  return left + ' ' + y1 + ' - ' + right + ' ' + y2;
+}
+function comparisonWindow() {
+  if (bucketWindow === 'range' && bucketPool.start && bucketPool.end) {
+    const start = bucketPool.start <= bucketPool.end ? bucketPool.start : bucketPool.end;
+    const end = bucketPool.start <= bucketPool.end ? bucketPool.end : bucketPool.start;
+    return { start: start, end: end };
+  }
+  return { start: selectedBucketMonth, end: selectedBucketMonth };
+}
+function comparisonPhrase() {
+  const win = comparisonWindow();
+  const priorStart = bucketPriorMonth(win.start);
+  const priorEnd = bucketPriorMonth(win.end);
+  return windowPhrase(win.start, win.end) + ' compared to ' + windowPhrase(priorStart, priorEnd);
+}
+function bucketSubText() {
+  const phrase = comparisonPhrase();
+  if (bucketWindow === 'range') return 'Pooled data ' + phrase;
+  return phrase;
+}
+function changeHoverLead() {
+  return bucketSubText() + '. The % change in total participants was:';
+}
 function bucketChartTitle() {
   return bucketPeriod === 'quarterly'
     ? 'Quarterly % Change in CalFresh Participation by County'
@@ -4070,10 +4308,16 @@ function updateBucketPeriodCopy() {
 function countyRowsForMonth(month) {
   const rows = [];
   DATA.all_counties.forEach(c => {
-    const yoy = bucketRate(c, month);
+    const pack = countyChange(c, month);
     const size = DATA.county_meta[c] && DATA.county_meta[c].size;
-    if (yoy === null || yoy === undefined || !size) return;
-    rows.push({ county: c, yoy, size });
+    if (!pack || !size) return;
+    rows.push({
+      county: c,
+      yoy: pack.yoy,
+      size: size,
+      monthsUsed: pack.monthsUsed,
+      monthsAsked: pack.monthsAsked
+    });
   });
   return rows;
 }
@@ -4118,11 +4362,143 @@ function populateBucketMonthSelect() {
   });
   selectedBucketMonth = keep;
   bucketMonthSelect.value = selectedBucketMonth;
+  if (bucketPool.sync) bucketPool.sync();
 }
 populateBucketMonthSelect();
 bucketMonthSelect.addEventListener('change', () => {
   selectedBucketMonth = bucketMonthSelect.value;
   buildBucketChart();
+});
+
+function bindPoolWindow(cfg) {
+  const showBtns = Array.from(cfg.root.querySelectorAll('[data-window]'));
+  const poolEl = cfg.poolEl;
+  const startSel = cfg.startSel;
+  const endSel = cfg.endSel;
+  const presetBtns = Array.from(poolEl.querySelectorAll('[data-pool]'));
+  const state = cfg.state;
+  function months() { return cfg.months(); }
+  function fillSelect(sel, value) {
+    const list = months();
+    const keep = list.includes(value) ? value : (list[list.length - 1] || '');
+    sel.replaceChildren();
+    list.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = fmtMonth(m);
+      sel.appendChild(opt);
+    });
+    if (keep) sel.value = keep;
+    return keep;
+  }
+  function monthOrd(m) {
+    return parseInt(m.slice(0, 4), 10) * 12 + parseInt(m.slice(5, 7), 10);
+  }
+  function presetWindow(n) {
+    const list = months();
+    if (!list.length) return null;
+    const end = list[list.length - 1];
+    if (n >= 12) {
+      const endOrd = monthOrd(end);
+      let start = list[0];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (endOrd - monthOrd(list[i]) <= 11) start = list[i];
+        else break;
+      }
+      return { start, end };
+    }
+    return { start: list[Math.max(0, list.length - n)], end };
+  }
+  function markPresets() {
+    presetBtns.forEach(btn => {
+      const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+      const on = !!(w && state.start === w.start && state.end === w.end);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applyRange(start, end) {
+    const list = months();
+    if (!list.length) return;
+    let i0 = list.indexOf(start);
+    let i1 = list.indexOf(end);
+    if (i0 < 0) i0 = 0;
+    if (i1 < 0) i1 = list.length - 1;
+    if (i0 > i1) {
+      const swap = i0;
+      i0 = i1;
+      i1 = swap;
+    }
+    state.start = list[i0];
+    state.end = list[i1];
+    startSel.value = state.start;
+    endSel.value = state.end;
+    markPresets();
+  }
+  function syncSelects() {
+    state.start = fillSelect(startSel, state.start);
+    state.end = fillSelect(endSel, state.end);
+    const list = months();
+    if (list.indexOf(state.start) > list.indexOf(state.end)) {
+      state.start = state.end;
+      startSel.value = state.start;
+    }
+    markPresets();
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    showBtns.forEach(btn => {
+      const on = btn.getAttribute('data-window') === mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (cfg.monthEl) cfg.monthEl.hidden = mode === 'range';
+    poolEl.hidden = mode !== 'range';
+    if (mode === 'range' && !state.picked) {
+      const w = presetWindow(12);
+      if (w) {
+        state.start = w.start;
+        state.end = w.end;
+      }
+      state.picked = true;
+    }
+    syncSelects();
+    cfg.rebuild();
+  }
+  showBtns.forEach(btn => btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-window');
+    if (mode === state.mode) return;
+    setMode(mode);
+  }));
+  presetBtns.forEach(btn => btn.addEventListener('click', () => {
+    const w = presetWindow(parseInt(btn.getAttribute('data-pool'), 10));
+    if (!w) return;
+    applyRange(w.start, w.end);
+    cfg.rebuild();
+  }));
+  startSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  endSel.addEventListener('change', () => {
+    applyRange(startSel.value, endSel.value);
+    cfg.rebuild();
+  });
+  state.sync = syncSelects;
+  syncSelects();
+}
+bindPoolWindow({
+  root: document.getElementById('bucketPool').parentElement,
+  poolEl: document.getElementById('bucketPool'),
+  monthEl: document.getElementById('bucketMonthControl'),
+  startSel: document.getElementById('bucketPoolStart'),
+  endSel: document.getElementById('bucketPoolEnd'),
+  state: bucketPool,
+  months: bucketAvailableMonths,
+  rebuild: () => {
+    bucketWindow = bucketPool.mode || 'month';
+    buildBucketChart();
+  }
 });
 
 let bucketChart;
@@ -4265,7 +4641,7 @@ function regionAggregateRate(county) {
   });
   return {
     region: region,
-    rate: computeAggregateRate(rows, selectedBucketMonth, bucketPriorMonth(selectedBucketMonth))
+    rate: aggregateChangeRate(rows)
   };
 }
 function showBucketMapHover(path, clientX) {
@@ -4274,16 +4650,16 @@ function showBucketMapHover(path, clientX) {
   const name = path.getAttribute('data-county');
   const inView = path.dataset.inView === '1';
   const hasValue = path.dataset.value !== '';
-  const periodNote = bucketPeriod === 'quarterly' ? 'from three months earlier' : 'from the prior year';
-  const before = [
-    'As of ' + fmtMonth(selectedBucketMonth) +
-    ', the % change in total participants ' + periodNote + ' was:'
-  ];
+  const before = [changeHoverLead()];
   const body = [];
   const labelColors = [];
-  body.push({ lines: [entityPhrase(name) + ': ' + (hasValue ? Number(path.dataset.value).toFixed(1) + '%' : 'no rate this month')] });
+  const gap = (path.dataset.used && path.dataset.asked && Number(path.dataset.used) < Number(path.dataset.asked))
+    ? ' (' + path.dataset.used + ' of ' + path.dataset.asked + ' months)'
+    : '';
+  const missing = bucketWindow === 'range' ? 'no rate in this range' : 'no rate this month';
+  body.push({ lines: [entityPhrase(name) + ': ' + (hasValue ? Number(path.dataset.value).toFixed(1) + '%' + gap : missing)] });
   labelColors.push({ backgroundColor: path.dataset.swatch || '#ccc' });
-  const statewide = mapPctText(bucketRate('Statewide', selectedBucketMonth));
+  const statewide = mapPctText(statewideChangeRate());
   if (statewide) {
     body.push({ lines: ['California rate: ' + statewide] });
     labelColors.push({ backgroundColor: '#c5cdd6' });
@@ -4388,7 +4764,11 @@ function renderBucketMapLegend(info) {
 function paintBucketMap() {
   if (!bucketMapSvg) return;
   const byCounty = {};
-  countyRowsForMonth(selectedBucketMonth).forEach(r => { byCounty[r.county] = r.yoy; });
+  const rowMeta = {};
+  countyRowsForMonth(selectedBucketMonth).forEach(r => {
+    byCounty[r.county] = r.yoy;
+    rowMeta[r.county] = r;
+  });
   const values = Object.keys(byCounty).filter(countyInBucketFilters).map(c => byCounty[c]).filter(v => v !== null && v !== undefined && !isNaN(v));
   const scaleMin = values.length ? Math.min(0, Math.min.apply(null, values)) : 0;
   const scaleMax = values.length ? Math.max(0, Math.max.apply(null, values)) : 0;
@@ -4417,6 +4797,8 @@ function paintBucketMap() {
     path.dataset.value = hasValue ? String(value) : '';
     path.dataset.inView = inView ? '1' : '0';
     path.dataset.swatch = swatch;
+    path.dataset.used = rowMeta[name] ? String(rowMeta[name].monthsUsed) : '';
+    path.dataset.asked = rowMeta[name] ? String(rowMeta[name].monthsAsked) : '';
   });
   renderBucketMapLegend({ scaleMin, scaleMax, excludedN, missingN, hasValues: values.length > 0 });
 }
@@ -4492,7 +4874,7 @@ function updateBucketFiltersSummary() {
 
 function buildBucketChart() {
   updateBucketFiltersSummary();
-  document.getElementById('bucketSub').textContent = fmtMonth(selectedBucketMonth);
+  document.getElementById('bucketSub').textContent = bucketSubText();
   const filteredRows = filteredBucketRows();
 
   if (groupColHeaderEl) groupColHeaderEl.textContent = GROUP_COL_LABELS[groupByMode] || 'Group';
@@ -4506,13 +4888,18 @@ function buildBucketChart() {
   // separate statewide line instead of duplicating it.
   const mergedLabels = [];
   const mergedValues = [];
+  const rowByLabel = {};
   const groupRanges = [];
   computeGroups(filteredRows, groupByMode).forEach(g => {
     const start = mergedLabels.length;
-    g.rows.forEach(r => { mergedLabels.push(r.county); mergedValues.push(r.yoy); });
+    g.rows.forEach(r => {
+      mergedLabels.push(r.county);
+      mergedValues.push(r.yoy);
+      rowByLabel[r.county] = r;
+    });
     const end = mergedLabels.length - 1;
     const avg = g.rows.reduce((a, r) => a + r.yoy, 0) / g.rows.length;
-    const aggregate = groupByMode === 'none' ? null : computeAggregateRate(g.rows, selectedBucketMonth, bucketPriorMonth(selectedBucketMonth));
+    const aggregate = groupByMode === 'none' ? null : aggregateChangeRate(g.rows);
     groupRanges.push({
       name: g.name, start, end,
       displayValue: aggregate !== null ? aggregate : avg,
@@ -4533,10 +4920,18 @@ function buildBucketChart() {
     spanGaps: false,
     order: 1
   }));
+  if (groupAvgDatasets.length) {
+    const grouping = groupByMode === 'region' ? 'region' : 'county size';
+    groupAvgDatasets[0]._legendName = 'Aggregate rate (' + grouping + ')';
+    for (let i = 1; i < groupAvgDatasets.length; i++) groupAvgDatasets[i]._pngLegendSkip = true;
+  }
 
   // A single always-on statewide benchmark line, independent of filters -- the
   // population-weighted state rate, distinct from the unweighted per-group averages.
-  const statewideYoy = bucketRate('Statewide', selectedBucketMonth);
+  const statewideYoy = statewideChangeRate();
+  const statewidePack = bucketWindow === 'range'
+    ? pooledPersonsChange(['Statewide'], lineupMonths())
+    : null;
   const statewideLineDatasets = (statewideYoy !== null && statewideYoy !== undefined && mergedLabels.length)
     ? [{
         type: 'line',
@@ -4595,20 +4990,21 @@ function buildBucketChart() {
           boxPadding: 4,
           callbacks: {
             title: () => [],
-            beforeBody: () =>
-              'As of ' + fmtMonth(selectedBucketMonth) +
-              ', the % change in total participants ' +
-              (bucketPeriod === 'quarterly' ? 'from three months earlier' : 'from the prior year') +
-              ' was:',
+            beforeBody: () => changeHoverLead(),
             label: (item) => {
               const pct = item.raw.toFixed(1) + '%';
-              if (item.dataset.label === 'California rate') return 'Statewide: ' + pct;
+              if (item.dataset.label === 'California rate') {
+                const gap = statewidePack ? poolGapNote(statewidePack.monthsUsed, lineupMonths().length) : '';
+                return 'Statewide: ' + pct + (gap ? ' (' + gap + ')' : '');
+              }
               if (item.dataset.label && (item.dataset.label.indexOf('Average') === 0 || item.dataset.label.indexOf('Aggregate rate') === 0)) {
                 const groupName = item.dataset.label.replace(/^(Average|Aggregate rate) \(/, '').replace(')', '');
                 const kind = item.dataset.label.indexOf('Aggregate rate') === 0 ? 'aggregate' : 'average';
                 return groupName + ' counties (' + kind + '): ' + pct;
               }
-              return entityPhrase(item.label) + ': ' + pct;
+              const rec = rowByLabel[item.label];
+              const gap = rec ? poolGapNote(rec.monthsUsed, rec.monthsAsked) : '';
+              return entityPhrase(item.label) + ': ' + pct + (gap ? ' (' + gap + ')' : '');
             }
           },
           filter: (item) => item.raw !== null && item.raw !== undefined,
@@ -4647,7 +5043,8 @@ function buildBucketChart() {
     ],
     chartKind: 'column',
     valueFormat: 'percent',
-    categoryHeader: 'County'
+    categoryHeader: 'County',
+    chartNote: ''
   });
 }
 
