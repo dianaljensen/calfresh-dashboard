@@ -476,9 +476,11 @@ const PERSONS_GAPS = {
 // Isolated one-month errors: far from both neighbors, while the neighbors
 // agree with each other. Real policy shifts fail this test because the new
 // level persists. 40% / 10% catches Feb 2019, Sonoma Apr 2019, Marin May 2021,
-// and later single-county zeros without flagging COVID, SSI eligibility, or
-// the emergency-allotment sunset. The newest month cannot be judged until
-// the following month is published.
+// and later single-county drops without flagging COVID, SSI eligibility, or
+// the emergency-allotment sunset. A partial drop on the newest month cannot
+// be judged until the following month is published. A published 0 is blanked
+// even then: no county caseload in this series is really zero, and a 0 on the
+// latest month would otherwise read as a −100% change (Lassen, October 2026).
 const GAP_MIN_DEVIATION = 0.40;
 const GAP_MAX_NEIGHBOR_CHANGE = 0.10;
 const GAP_WIDESPREAD_SHARE = 0.5;
@@ -1122,6 +1124,30 @@ function findIsolatedPersonGaps(series, months, allCounties) {
   return { allMonths: allMonths, byCounty: byCounty };
 }
 
+// A published 0 has no rebound to wait for. The neighbor test skips the newest
+// month, which is how Lassen October 2026 became a −100% bar.
+function findZeroPersonMonths(series) {
+  const byCounty = {};
+  Object.keys(series).forEach(county => {
+    const persons = series[county] && series[county].persons;
+    if (!persons) return;
+    Object.keys(persons).forEach(m => {
+      if (persons[m] !== 0) return;
+      if (!byCounty[county]) byCounty[county] = [];
+      byCounty[county].push(m);
+    });
+  });
+  Object.keys(byCounty).forEach(c => byCounty[c].sort());
+  return byCounty;
+}
+
+function lastPositiveAt(byMonth, month) {
+  if (!byMonth) return 0;
+  if (byMonth[month] > 0) return byMonth[month];
+  const prior = Object.keys(byMonth).filter(m => byMonth[m] > 0 && (!month || m <= month)).sort();
+  return prior.length ? byMonth[prior[prior.length - 1]] : 0;
+}
+
 function mergeManualGaps(found) {
   const allMonths = found.allMonths.slice();
   (PERSONS_GAPS.ALL || []).forEach(m => {
@@ -1142,12 +1168,23 @@ function mergeManualGaps(found) {
 }
 
 function applyReportingGaps(series, months, allCounties) {
+  const zeros = findZeroPersonMonths(series);
   const gaps = mergeManualGaps(findIsolatedPersonGaps(series, months, allCounties));
+  Object.keys(zeros).forEach(county => {
+    (zeros[county] || []).forEach(month => {
+      if (gaps.allMonths.indexOf(month) !== -1) return;
+      if (!gaps.byCounty[county]) gaps.byCounty[county] = [];
+      if (gaps.byCounty[county].indexOf(month) === -1) gaps.byCounty[county].push(month);
+    });
+  });
   Object.keys(series).forEach(county => {
     if (!series[county].persons) return;
     const extra = gaps.byCounty[county] || [];
+    const zeroMonths = {};
+    (zeros[county] || []).forEach(month => { zeroMonths[month] = true; });
     gaps.allMonths.concat(extra).forEach(month => {
       series[county].persons[month] = null;
+      if (zeroMonths[month] && series[county].households) series[county].households[month] = null;
     });
   });
   return gaps;
@@ -1239,14 +1276,14 @@ function buildDashboardData(payload) {
   const latest_complete_month = months[months.length - 1] || null;
 
   const ranked = all_counties
-    .map(c => ({ c: c, h: series[c].households[latest_complete_month] || 0 }))
+    .map(c => ({ c: c, h: lastPositiveAt(series[c].households, latest_complete_month) }))
     .sort((a, b) => b.h - a.h);
   const xlarge = {};
   ranked.slice(0, 6).forEach(row => { xlarge[row.c] = true; });
 
   const county_meta = {};
   all_counties.forEach(c => {
-    const h = series[c].households[latest_complete_month] || 0;
+    const h = lastPositiveAt(series[c].households, latest_complete_month);
     let size = 'Small';
     if (xlarge[c]) size = 'X-Large';
     else if (h > 25000) size = 'Large';
@@ -2051,13 +2088,13 @@ function countyMetaFromMonthlyRows(monthlyRows) {
   }
   const all_counties = Object.keys(households).sort();
   const ranked = all_counties
-    .map(c => ({ c: c, h: (households[c] && households[c][latest]) || 0 }))
+    .map(c => ({ c: c, h: lastPositiveAt(households[c], latest) }))
     .sort((a, b) => b.h - a.h);
   const xlarge = {};
   ranked.slice(0, 6).forEach(row => { xlarge[row.c] = true; });
   const county_meta = {};
   all_counties.forEach(c => {
-    const h = (households[c] && households[c][latest]) || 0;
+    const h = lastPositiveAt(households[c], latest);
     let size = 'Small';
     if (xlarge[c]) size = 'X-Large';
     else if (h > 25000) size = 'Large';

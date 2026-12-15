@@ -927,6 +927,7 @@
     <div class="chart-plot" data-download-sets="participation-all">
       <h3 class="chart-plot-title" id="bucketPlotTitle">Annual % Change in CalFresh Participation by County</h3>
       <p class="caption" id="bucketSub"></p>
+      <p class="caption" id="bucketMissing" hidden></p>
       <div class="chart-hover" id="bucketChartHover" aria-live="polite"></div>
       <div class="chart-holder" id="bucketChartHolder"><canvas id="bucketChart" aria-hidden="true"></canvas></div>
       <div id="bucketMapWrap" class="county-map-wrap" hidden>
@@ -1081,7 +1082,7 @@
       <li>SNB (Supplemental Nutrition Benefit) people are already inside the CalFresh persons total — a subset. TNB (Transitional Nutrition Benefit) people are not on CF 256 and are not inside that total — extra people. One SNB / TNB toggle stacks them (SNB bottom, TNB top). SNB/TNB dollars are likewise excluded from issuance totals until that toggle is on.</li>
       <li>Unemployment rate is EDD county unemployment, not seasonally adjusted. It shares the right axis with $ Issued; checking one turns the other off.</li>
       <li>Annual % change is versus the same month a year earlier. Quarterly % change is versus three months earlier — not a calendar-quarter average. The two % change charts keep their own Annual / Quarterly setting.</li>
-      <li>The county lineup defaults to one month. Date range compares total persons in those months with total persons in the comparison months (the same months a year earlier, or three months earlier). It is not an average of the monthly percentages. The buttons stop at a year. From and through can be any months in the list. A month missing either side is left out of that county. The map uses the same window.</li>
+      <li>The county lineup defaults to one month. Date range compares total persons in those months with total persons in the comparison months (the same months a year earlier, or three months earlier). It is not an average of the monthly percentages. The buttons stop at a year. From and through can be any months in the list. A month missing either side is left out of that county. A published count of 0 persons is missing data, including on the newest month. The chart names any county left off for that reason. The map uses the same window.</li>
       <li>Caseload movement is certified cases from CF296, not the same as Total Participants (households and persons who participated that month, from the CDSS Data Dashboard Monthly tab). Each figure is in the month CDSS reported it. Other approvals and reinstated cases typically offset discontinuances from the prior month.</li>
       <li>ICT in is an inter-county transfer into this county. Transfers out are already inside discontinuances. CDSS does not publish a separate ICT-out count.</li>
       <li id="reportingGapsNote" hidden></li>
@@ -1116,7 +1117,7 @@
       <ul class="footer-notes">
         <li>A month is blanked when the person count is at least 40% off the average of the months on either side, and those two neighbors are within 10% of each other. Real policy shifts fail that test because the new level lasts.</li>
         <li>If at least half of counties with data that month match, every county is blanked. Feb 2019 (all counties) and Sonoma April 2019 are always included.</li>
-        <li>The newest month cannot be judged until the next month is published. Annual % change is computed after blanking, so both legs of the bad ratio disappear.</li>
+        <li>A published count of 0 persons is blanked even on the newest month, so it is not drawn as a −100% change. Any other one-month drop on the newest month waits until the next month is published. Annual % change is computed after blanking, so both legs of the bad ratio disappear.</li>
       </ul>
     </details>
     <p class="footer-credit">Designed by Diana Jensen, built with help from Cursor.</p>
@@ -4282,8 +4283,41 @@ function comparisonPhrase() {
 }
 function bucketSubText() {
   const phrase = comparisonPhrase();
-  if (bucketWindow === 'range') return 'Pooled data ' + phrase;
+  if (bucketWindow === 'range') return 'Average monthly participation in ' + phrase;
   return phrase;
+}
+function joinCountyNames(names) {
+  if (names.length <= 1) return names[0] || '';
+  if (names.length === 2) return names[0] + ' and ' + names[1];
+  return names.slice(0, -1).join(', ') + ', and ' + names[names.length - 1];
+}
+function missingComparisonMonth(county, month) {
+  const persons = DATA.series[county] && DATA.series[county].persons;
+  const prior = bucketPriorMonth(month);
+  const cur = persons ? persons[month] : null;
+  const pri = persons ? persons[prior] : null;
+  if (cur == null) return month;
+  if (pri == null || pri === 0) return prior;
+  return month;
+}
+function bucketExclusionNote() {
+  const names = DATA.all_counties.filter(c => countyInBucketFilters(c) && !countyChange(c, selectedBucketMonth)).sort();
+  if (!names.length) return '';
+  const verb = names.length === 1 ? 'is' : 'are';
+  if (bucketWindow === 'range') {
+    return joinCountyNames(names) + ' ' + verb + ' excluded because of missing data.';
+  }
+  const byMonth = {};
+  names.forEach(c => {
+    const m = missingComparisonMonth(c, selectedBucketMonth);
+    if (!byMonth[m]) byMonth[m] = [];
+    byMonth[m].push(c);
+  });
+  return Object.keys(byMonth).sort().map(m => {
+    const group = byMonth[m];
+    const groupVerb = group.length === 1 ? 'is' : 'are';
+    return joinCountyNames(group) + ' ' + groupVerb + ' excluded because of missing data for ' + monthNameYear(m) + '.';
+  }).join(' ');
 }
 function changeHoverLead() {
   return bucketSubText() + '. The % change in total participants was:';
@@ -4656,7 +4690,7 @@ function showBucketMapHover(path, clientX) {
   const gap = (path.dataset.used && path.dataset.asked && Number(path.dataset.used) < Number(path.dataset.asked))
     ? ' (' + path.dataset.used + ' of ' + path.dataset.asked + ' months)'
     : '';
-  const missing = bucketWindow === 'range' ? 'no rate in this range' : 'no rate this month';
+  const missing = 'missing data';
   body.push({ lines: [entityPhrase(name) + ': ' + (hasValue ? Number(path.dataset.value).toFixed(1) + '%' + gap : missing)] });
   labelColors.push({ backgroundColor: path.dataset.swatch || '#ccc' });
   const statewide = mapPctText(statewideChangeRate());
@@ -4755,7 +4789,7 @@ function renderBucketMapLegend(info) {
     sw.style.background = '#e6e1d8';
     item.appendChild(sw);
     const text = document.createElement('span');
-    text.textContent = 'No rate this month';
+    text.textContent = 'Missing data';
     item.appendChild(text);
     el.appendChild(item);
   }
@@ -4875,6 +4909,12 @@ function updateBucketFiltersSummary() {
 function buildBucketChart() {
   updateBucketFiltersSummary();
   document.getElementById('bucketSub').textContent = bucketSubText();
+  const exclusionNote = bucketExclusionNote();
+  const missingEl = document.getElementById('bucketMissing');
+  if (missingEl) {
+    missingEl.hidden = !exclusionNote;
+    missingEl.textContent = exclusionNote;
+  }
   const filteredRows = filteredBucketRows();
 
   if (groupColHeaderEl) groupColHeaderEl.textContent = GROUP_COL_LABELS[groupByMode] || 'Group';
@@ -5044,7 +5084,7 @@ function buildBucketChart() {
     chartKind: 'column',
     valueFormat: 'percent',
     categoryHeader: 'County',
-    chartNote: ''
+    chartNote: exclusionNote
   });
 }
 
