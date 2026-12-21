@@ -1769,23 +1769,27 @@
       render();
     });
     document.getElementById('briefPrint').addEventListener('click', () => window.print());
-    document.getElementById('briefSvg').addEventListener('click', () => {
-      const button = document.getElementById('briefSvg');
+    function runBriefSvg(kind) {
+      const buttons = [document.getElementById('briefSvg'), document.getElementById('briefSvgPages')];
       const status = document.getElementById('briefSvgStatus');
-      button.disabled = true;
-      if (status) status.textContent = 'Preparing the SVG…';
-      const job = CalFreshDownload.downloadPageSvg(
-        document.getElementById('briefSheet'),
-        CalFreshDownload.slug(placeName() + '-one-pager')
-      );
+      buttons.forEach(button => { if (button) button.disabled = true; });
+      const preparing = kind === 'pages' ? 'Preparing the page files…' : 'Preparing the SVG…';
+      if (status) status.textContent = preparing;
+      const name = CalFreshDownload.slug(placeName() + '-one-pager');
+      const sheet = document.getElementById('briefSheet');
+      const job = kind === 'pages'
+        ? CalFreshDownload.downloadPageSvgPages(sheet, name)
+        : CalFreshDownload.downloadPageSvg(sheet, name);
       Promise.resolve(job).catch(err => {
         if (status) status.textContent = 'Could not download.';
         if (typeof console !== 'undefined') console.error(err);
       }).finally(() => {
-        button.disabled = false;
-        if (status && status.textContent === 'Preparing the SVG…') status.textContent = '';
+        buttons.forEach(button => { if (button) button.disabled = false; });
+        if (status && status.textContent === preparing) status.textContent = '';
       });
-    });
+    }
+    document.getElementById('briefSvg').addEventListener('click', () => runBriefSvg('file'));
+    document.getElementById('briefSvgPages').addEventListener('click', () => runBriefSvg('pages'));
     document.getElementById('briefControls').addEventListener('submit', (e) => e.preventDefault());
     render();
   }

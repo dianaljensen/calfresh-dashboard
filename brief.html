@@ -6,7 +6,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 <script src="data.js?v=20261221"></script>
-<script src="download.js?v=20261221page"></script>
+<script src="download.js?v=20261221pages"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -79,7 +79,7 @@
   .brief-opt-row { display: flex; flex-wrap: wrap; gap: 4px 0; }
   .brief-county-picks { display: flex; flex-wrap: wrap; gap: 4px 10px; max-height: 120px; overflow: auto; margin-top: 4px; }
   .brief-county-picks label { font-size: 12px; }
-  .brief-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  .brief-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
   .brief-print, .brief-svg {
     font: inherit; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 6px 12px; cursor: pointer;
   }
@@ -225,9 +225,10 @@
       <div class="brief-actions">
         <button type="button" class="brief-print" id="briefPrint">Print or save as PDF</button>
         <button type="button" class="brief-svg" id="briefSvg">Download SVG</button>
+        <button type="button" class="brief-svg" id="briefSvgPages">Download SVG pages</button>
         <span class="brief-action-status" id="briefSvgStatus" role="status"></span>
       </div>
-      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by Drag. Open a section to add more charts. Colors and charts stay as designed. Download SVG saves the page as one file for Canva. A chart’s own download still has Excel, PNG, and that chart alone.</p>
+      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by Drag. Open a section to add more charts. Colors and charts stay as designed. Download SVG is one long file. Canva keeps that file as one object, so it cannot be ungrouped or split onto pages. Download SVG pages is a zip of letter-size files, one page for each chart. Charts that sit side by side stay on the same page. In Canva, add a page for each file and upload it there. A chart’s own download still has Excel, PNG, and that chart alone.</p>
     </form>
 
     <article class="brief-sheet" id="briefSheet">
@@ -240,7 +241,7 @@
     </article>
   </div>
 </div>
-<script src="brief.js?v=20261221page"></script>
+<script src="brief.js?v=20261221pages"></script>
 <script src="quirk.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>

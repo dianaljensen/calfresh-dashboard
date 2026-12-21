@@ -2130,40 +2130,288 @@
       '" viewBox="0 0 ' + width + ' ' + height + '">' + parts.join('') + '</svg>';
   }
 
-  async function downloadPageSvg(root, filename) {
+  function mountBriefSvg(root) {
     const sheet = document.createElement('div');
     sheet.className = 'chart-png-sheet';
     const clone = root.cloneNode(true);
     prepareSvgClone(root, clone, { keepBriefLegend: true });
     const header = document.createElement('div');
     header.setAttribute('data-svg-group', 'headline');
+    header.setAttribute('data-svg-label', 'Headline');
     ['.brief-kicker', '.brief-headline', '.brief-intro'].forEach(sel => {
       const el = clone.querySelector(sel);
       if (el) header.appendChild(el);
     });
     if (header.textContent.replace(/\s+/g, '').length) clone.insertBefore(header, clone.firstChild);
-    clone.querySelectorAll('.brief-block').forEach((block, index) => {
-      const title = block.querySelector('.brief-block-title, h3, h4');
-      block.setAttribute('data-svg-group', slug((title && title.textContent) || ('block-' + (index + 1))));
-    });
     const footer = clone.querySelector('.brief-footer');
-    if (footer) footer.setAttribute('data-svg-group', 'sources');
+    if (footer) {
+      footer.setAttribute('data-svg-group', 'sources');
+      footer.setAttribute('data-svg-label', 'Sources');
+    }
     sheet.appendChild(clone);
     const host = document.createElement('div');
     host.className = 'chart-png-host';
     host.style.width = ((root && root.offsetWidth) || 800) + 'px';
     host.appendChild(sheet);
     document.body.appendChild(host);
+    return { host: host, sheet: sheet, clone: clone };
+  }
+
+  function uniqueSlug(label, used) {
+    let id = slug(label);
+    if (!used[id]) {
+      used[id] = true;
+      return id;
+    }
+    let n = 2;
+    while (used[id + '-' + n]) n += 1;
+    id = id + '-' + n;
+    used[id] = true;
+    return id;
+  }
+
+  function splitBriefBlocks(clone) {
+    const used = { headline: true, sources: true };
+    clone.querySelectorAll('.brief-block').forEach(block => {
+      const titleEl = block.querySelector('.brief-block-title');
+      const blockTitle = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : 'Section';
+      const children = Array.from(block.children);
+      const groups = [];
+      let pending = [];
+      children.forEach(child => {
+        const chart = child.classList.contains('chart-plot') || !!child.querySelector('.chart-plot, .chart-svg-chart');
+        if (chart) {
+          groups.push(pending.concat([child]));
+          pending = [];
+        } else pending.push(child);
+      });
+      if (pending.length) {
+        if (groups.length) groups[groups.length - 1] = groups[groups.length - 1].concat(pending);
+        else groups.push(pending);
+      }
+      groups.forEach((els, i) => {
+        let label = blockTitle;
+        if (i > 0) {
+          const plotTitle = els.map(el => el.querySelector('.brief-plot-title')).find(Boolean);
+          const text = plotTitle && plotTitle.textContent.replace(/\s+/g, ' ').trim();
+          if (text) label = text;
+        }
+        const wrap = document.createElement('div');
+        wrap.setAttribute('data-svg-group', uniqueSlug(label, used));
+        wrap.setAttribute('data-svg-label', label);
+        els[0].before(wrap);
+        els.forEach(el => wrap.appendChild(el));
+      });
+    });
+  }
+
+  function markBriefBlocks(clone) {
+    clone.querySelectorAll('.brief-block').forEach((block, index) => {
+      const title = block.querySelector('.brief-block-title, h3, h4');
+      block.setAttribute('data-svg-group', slug((title && title.textContent) || ('block-' + (index + 1))));
+    });
+  }
+
+  function svgDocument(width, height, body) {
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
+      '" viewBox="0 0 ' + width + ' ' + height + '">' + body + '</svg>';
+  }
+
+  function saveBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    triggerUrlDownload(url, filename);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  let crcTable = null;
+  function crc32(bytes) {
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c >>> 0;
+      }
+    }
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function storeZip(files) {
+    const encoder = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    files.forEach(file => {
+      const name = encoder.encode(file.name);
+      const data = typeof file.data === 'string' ? encoder.encode(file.data) : file.data;
+      const crc = crc32(data);
+      const local = new Uint8Array(30 + name.length);
+      const view = new DataView(local.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, data.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, name.length, true);
+      local.set(name, 30);
+      parts.push(local, data);
+      const cen = new Uint8Array(46 + name.length);
+      const cv = new DataView(cen.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint32(42, offset, true);
+      cen.set(name, 46);
+      central.push(cen);
+      offset += local.length + data.length;
+    });
+    let centralSize = 0;
+    central.forEach(cen => { centralSize += cen.length; });
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [end]), { type: 'application/zip' });
+  }
+
+  function groupRecords(sheet) {
+    const origin = sheet.getBoundingClientRect();
+    let width = Math.ceil(origin.width);
+    sheet.querySelectorAll('.chart-svg-chart, .county-map svg').forEach(svg => {
+      const box = svg.getBoundingClientRect();
+      width = Math.max(width, Math.ceil(box.right - origin.left));
+    });
+    const used = {};
+    const items = [];
+    Array.from(sheet.querySelectorAll('[data-svg-group]')).forEach((group, index) => {
+      if (group.parentElement && group.parentElement.closest('[data-svg-group]')) return;
+      const box = group.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) return;
+      let id = group.getAttribute('data-svg-group') || ('section-' + (index + 1));
+      if (used[id]) id = id + '-' + (index + 1);
+      used[id] = true;
+      const inner = collectSvgPieces(group, box, id).join('');
+      if (!inner) return;
+      let bottom = box.bottom;
+      let right = box.right;
+      group.querySelectorAll('.chart-svg-chart, .county-map svg').forEach(svg => {
+        const b = svg.getBoundingClientRect();
+        bottom = Math.max(bottom, b.bottom);
+        right = Math.max(right, b.right);
+      });
+      items.push({
+        id: id,
+        label: (group.getAttribute('data-svg-label') || id).replace(/\s+/g, ' ').trim(),
+        inner: inner,
+        left: box.left - origin.left,
+        height: Math.ceil(bottom - box.top),
+        charts: group.querySelectorAll('.chart-svg-chart').length
+      });
+    });
+    return { width: width, items: items };
+  }
+
+  function packSvgPages(sheet) {
+    const packed = groupRecords(sheet);
+    const width = packed.width;
+    const letter = Math.max(640, Math.round(width * 11 / 8.5));
+    const pad = 24;
+    const gap = 22;
+    const inner = letter - pad * 2;
+    const pages = [];
+    let cur = [];
+    let usedH = 0;
+    function flush() {
+      if (cur.length) pages.push(cur);
+      cur = [];
+      usedH = 0;
+    }
+    packed.items.forEach(item => {
+      const need = (cur.length ? gap : 0) + item.height;
+      const curCharts = cur.reduce((sum, entry) => sum + entry.charts, 0);
+      const stacksCharts = curCharts > 0 && item.charts > 0;
+      if (cur.length && (stacksCharts || usedH + need > inner)) flush();
+      cur.push(item);
+      usedH += (cur.length > 1 ? gap : 0) + item.height;
+      if (item.height > inner) flush();
+    });
+    flush();
+    return pages.map((group, i) => {
+      let y = pad;
+      const body = group.map(item => {
+        const chunk = '<g id="' + svgEsc(item.id) + '" transform="translate(' +
+          Math.round(item.left) + ' ' + Math.round(y) + ')">' + item.inner + '</g>';
+        y += item.height + gap;
+        return chunk;
+      }).join('');
+      const height = Math.max(letter, Math.ceil(y - gap + pad));
+      return {
+        name: 'page-' + String(i + 1).padStart(2, '0') + '.svg',
+        svg: svgDocument(width, height,
+          '<rect x="0" y="0" width="' + width + '" height="' + height + '" fill="#ffffff"/>' + body),
+        labels: group.map(item => item.label),
+        height: height,
+        letter: letter
+      };
+    });
+  }
+
+  function pagesNote(pages) {
+    const lines = [
+      'Canva keeps one uploaded SVG as a single object. It will not ungroup this file, and an SVG has no page breaks inside it.',
+      '',
+      'These files are the one-pager already split so each chart section is its own page. Charts shown side by side stay together. A chart is never cut in half. A chart taller than a letter page, such as a county lineup, is its own taller page.',
+      '',
+      'In Canva:',
+      '1. Create a design with one page.',
+      '2. Upload page-01.svg onto that page.',
+      '3. Add a page, then upload the next file. Repeat for each file below.',
+      'To put two sections on the same Canva page, upload both files onto that page.',
+      '',
+      'To recolor one chart, use that chart\'s own SVG image from its download menu on the one-pager. That file is a single chart.',
+      ''
+    ];
+    pages.forEach(page => lines.push(page.name + ' — ' + page.labels.join('; ')));
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  async function downloadPageSvg(root, filename) {
+    const mounted = mountBriefSvg(root);
+    markBriefBlocks(mounted.clone);
     try {
       await nextFrame();
-      const groups = Array.from(sheet.querySelectorAll('[data-svg-group]'));
-      const svg = sheetToSvg(sheet, groups);
-      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      triggerUrlDownload(url, (filename || 'one-pager') + '.svg');
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const groups = Array.from(mounted.sheet.querySelectorAll('[data-svg-group]'));
+      const svg = sheetToSvg(mounted.sheet, groups);
+      saveBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), (filename || 'one-pager') + '.svg');
     } finally {
-      host.remove();
+      mounted.host.remove();
+    }
+  }
+
+  async function downloadPageSvgPages(root, filename) {
+    const mounted = mountBriefSvg(root);
+    splitBriefBlocks(mounted.clone);
+    try {
+      await nextFrame();
+      const pages = packSvgPages(mounted.sheet);
+      if (!pages.length) throw new Error('Nothing to download.');
+      const files = [{ name: 'how-to-place-in-canva.txt', data: pagesNote(pages) }].concat(
+        pages.map(page => ({ name: page.name, data: page.svg }))
+      );
+      saveBlob(storeZip(files), (filename || 'one-pager') + '-pages.zip');
+    } finally {
+      mounted.host.remove();
     }
   }
 
@@ -2417,6 +2665,7 @@
     publishTable: publishTable,
     pin: pin,
     slug: slug,
-    downloadPageSvg: downloadPageSvg
+    downloadPageSvg: downloadPageSvg,
+    downloadPageSvgPages: downloadPageSvgPages
   };
 });
