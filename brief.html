@@ -106,11 +106,17 @@
   .brief-block { margin: 0 0 18px; position: relative; }
   .brief-block-bar { display: flex; align-items: flex-start; gap: 8px; }
   .brief-handle {
-    flex: none; margin-top: 4px; width: 22px; height: 22px; border: 1px solid var(--line);
-    border-radius: 4px; background: #fff; color: var(--muted); cursor: grab; font-size: 14px; line-height: 1;
+    flex: none; margin-top: 1px; min-width: 52px; height: 28px; padding: 0 8px;
+    border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--muted);
+    cursor: grab; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1;
     touch-action: none; user-select: none;
   }
-  .brief-block.is-dragging { opacity: 0.55; }
+  .brief-block.is-dragging {
+    opacity: 0.96; z-index: 6; background: #fff;
+    box-shadow: 0 10px 28px rgba(31, 36, 48, 0.16);
+  }
+  body.brief-dragging { cursor: grabbing; user-select: none; }
+  body.brief-dragging .brief-handle { cursor: grabbing; }
   .brief-block-title { margin: 0; font-size: 16px; line-height: 1.3; outline: none; flex: 1; }
   .brief-plot-title { margin: 8px 0 4px; font-size: 13px; font-weight: 700; }
   .brief-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -212,7 +218,7 @@
       <div class="brief-actions">
         <button type="button" class="brief-print" id="briefPrint">Print or save as PDF</button>
       </div>
-      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by the handle. Open a section to add more charts. Colors and charts stay as designed. Download Excel on a block if you want to restyle that chart.</p>
+      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by Drag. Open a section to add more charts. Colors and charts stay as designed. Download Excel on a block if you want to restyle that chart.</p>
     </form>
 
     <article class="brief-sheet" id="briefSheet">

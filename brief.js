@@ -1,12 +1,27 @@
 // County one-pager. Uses the same participation, outcome, and churn numbers as the other views.
 (function () {
   const BLOCKS = [
-    { id: 'participation', label: 'Participation', title: 'Total CalFresh Participants' },
+    { id: 'participation', label: 'Total participation', title: 'Total CalFresh Participants' },
     { id: 'pct', label: 'Annual % change', title: 'Annual % Change in CalFresh Participants' },
+    { id: 'caseload', label: 'Caseload movement', title: 'Caseload movement' },
     { id: 'outcomes', label: 'Application outcomes', title: 'Application outcomes' },
     { id: 'procedural', label: 'Procedural-denial impact', title: 'What is the impact of procedural denials?' },
     { id: 'timeliness', label: 'Timeliness', title: 'Timeliness' },
     { id: 'churn', label: 'Churn and lost benefits', title: 'Recertification and SAR 7 outcomes' }
+  ];
+  const BUCKET_ORDER = ['X-Large', 'Large', 'Medium', 'Small'];
+  const SIZE_DISPLAY = {
+    'X-Large': 'X-Large (6 largest)',
+    'Large': 'Large',
+    'Medium': 'Medium',
+    'Small': 'Small'
+  };
+  const MOVEMENT_SERIES = [
+    { key: 'caseApproved', label: 'Approved', color: '#4BA5BA', sign: 1 },
+    { key: 'rescinded', label: 'Other approvals', color: '#2E6F62', sign: 1 },
+    { key: 'reinstated', label: 'Reinstated', color: '#6BA3C4', sign: 1 },
+    { key: 'ict', label: 'ICT in', color: '#8B9AAB', sign: 1 },
+    { key: 'discontinued', label: 'Discontinuances', color: '#FB7906', sign: -1, fill: 'origin' }
   ];
   const COUNTY_REGIONS = {
     Alameda: 'Bay Area', 'Contra Costa': 'Bay Area', Marin: 'Bay Area', Napa: 'Bay Area',
@@ -32,7 +47,7 @@
     { id: 'child_only', label: 'Child-only households' },
     { id: 'dual_medi_cal', label: 'Also enrolled in Medi-Cal' },
     { id: 'students', label: 'College students' },
-    { id: 'cfap', label: 'CFAP (California only)' },
+    { id: 'cfap', label: 'CFAP' },
     { id: 'snb_tnb', label: 'SNB / TNB' }
   ];
 
@@ -42,19 +57,21 @@
     end: 0,
     churnMonth: null,
     order: BLOCKS.map(b => b.id),
-    on: { participation: true, pct: true, outcomes: true, procedural: true, timeliness: false, churn: true },
+    on: { participation: true, pct: true, caseload: false, outcomes: true, procedural: true, timeliness: false, churn: true },
+    allParticipants: true,
     layers: { age: false, child_only: false, dual_medi_cal: false, students: false, cfap: false, snb_tnb: false },
     extraCounties: [],
-    regionOnParticipation: false,
     regionOnPct: false,
-    caseload: false,
+    pctLineup: false,
     outcomesStudents: false,
     outcomesSsi: false,
     outcomesLineup: false,
-    churnSplit: true
+    timelinessRecert: false,
+    churnRecert: true,
+    churnSar7: true
   };
   const charts = {};
-  let dragId = null;
+  let drag = null;
 
   function placeName(county) {
     return (county || state.county) === 'Statewide' ? 'California' : (county || state.county);
@@ -76,7 +93,7 @@
   }
   function yoyAt(county, month) {
     const s = DATA.series[county];
-    if (!s || s.yoy_pct[month] == null) return null;
+    if (!s || !s.persons[month] || s.yoy_pct[month] == null) return null;
     return s.yoy_pct[month];
   }
   function priorYearMonth(month) {
@@ -107,6 +124,62 @@
       const a = personsAt(members[i], month);
       const b = personsAt(members[i], prior);
       if (a == null || b == null) return null;
+      cur += a;
+      prev += b;
+    }
+    if (!prev) return null;
+    return (cur / prev - 1) * 100;
+  }
+  function hexAlpha(hex, a) {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function stackFill(i) {
+    return i === 0 ? 'origin' : '-1';
+  }
+  function niceOutward(v) {
+    if (v === 0) return 0;
+    const sign = v < 0 ? -1 : 1;
+    const a = Math.abs(v);
+    const exp = Math.floor(Math.log10(a));
+    const mag = Math.pow(10, exp);
+    const n = a / mag;
+    let nice;
+    if (n <= 1) nice = 1;
+    else if (n <= 2) nice = 2;
+    else if (n <= 2.5) nice = 2.5;
+    else if (n <= 5) nice = 5;
+    else nice = 10;
+    return sign * nice * mag;
+  }
+  function movementScaleExtents(monthly) {
+    let min = 0, max = 0;
+    monthly.forEach(row => {
+      if (!row) return;
+      if (row.shownAdds != null) max = Math.max(max, row.shownAdds);
+      if (row.additions != null) max = Math.max(max, row.additions);
+      if (row.exits != null) min = Math.min(min, -row.exits);
+      if (row.net != null) {
+        min = Math.min(min, row.net);
+        max = Math.max(max, row.net);
+      }
+    });
+    min = niceOutward(min);
+    max = niceOutward(max);
+    if (min === max) max = min + 1;
+    return { min: min, max: max };
+  }
+  function sizeMembers(size) {
+    return (DATA.all_counties || []).filter(c => DATA.county_meta[c] && DATA.county_meta[c].size === size);
+  }
+  function aggregateYoy(counties, month) {
+    const prior = priorYearMonth(month);
+    let cur = 0, prev = 0;
+    for (let i = 0; i < counties.length; i++) {
+      const a = personsAt(counties[i], month);
+      const b = personsAt(counties[i], prior);
+      if (a == null || b == null || b === 0) return null;
       cur += a;
       prev += b;
     }
@@ -187,7 +260,7 @@
   function churnSentence() {
     const series = DATA.churn_series[state.county];
     const when = formatMonthPlain(state.churnMonth);
-    if (state.churnSplit) {
+    if (state.churnRecert && state.churnSar7) {
       const recert = placeDueRow(series, 'recert', state.churnMonth);
       const sar7 = placeDueRow(series, 'sar7', state.churnMonth);
       const recertShare = recert ? shareOf(recert.noLoss, recert.scheduled) : null;
@@ -200,13 +273,15 @@
       if (sarShare != null) bits.push(sarShare.toFixed(0) + '% of households scheduled for a SAR 7 kept benefits with no loss');
       return 'In ' + when + ' in ' + placeName() + ', ' + bits.join(', and ') + '.';
     }
-    const row = combinedDueRow(series, state.churnMonth);
+    const clock = state.churnRecert ? 'recert' : 'sar7';
+    const row = placeDueRow(series, clock, state.churnMonth);
     const share = row ? shareOf(row.noLoss, row.scheduled) : null;
+    const noun = clock === 'recert' ? 'recertification' : 'a SAR 7';
     if (share == null) {
-      return 'Recertification and SAR 7 outcomes are not available for ' + placeName() + ' in ' + when + '.';
+      return (clock === 'recert' ? 'Recertification' : 'SAR 7') + ' outcomes are not available for ' + placeName() + ' in ' + when + '.';
     }
     const approx = row.estimated ? '~' : '';
-    return 'Of households scheduled for a recertification or SAR 7 in ' + when + ', ' +
+    return 'Of households scheduled for ' + noun + ' in ' + when + ', ' +
       approx + share.toFixed(0) + '% kept benefits with no loss.';
   }
   function lostSentence() {
@@ -290,7 +365,7 @@
       const { ctx, chartArea, scales } = chart;
       if (!chartArea) return;
       chart.data.datasets.forEach((ds, i) => {
-        if (!chart.isDatasetVisible(i)) return;
+        if (!chart.isDatasetVisible(i) || ds.fill) return;
         const data = ds.data || [];
         let last = -1;
         for (let n = data.length - 1; n >= 0; n--) {
@@ -377,7 +452,124 @@
       ctx.restore();
     }
   };
-  Chart.register(lastPointPlugin, stackLabelPlugin);
+  const caseloadLabelPlugin = {
+    id: 'briefCaseloadLabels',
+    afterDatasetsDraw(chart) {
+      const cfg = chart.options.plugins && chart.options.plugins.briefCaseloadLabels;
+      if (!cfg) return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea) return;
+      const n = chart.data.labels.length;
+      let idx = -1;
+      for (let i = n - 1; i >= 0; i--) {
+        if (chart.data.datasets.some(d => d.data[i] != null)) { idx = i; break; }
+      }
+      if (idx < 0) return;
+      const labels = [];
+      let up = 0;
+      chart.data.datasets.forEach((ds, di) => {
+        if (!chart.isDatasetVisible(di) || ds.label === 'Net') return;
+        const v = ds.data[idx];
+        if (v == null || v === 0) return;
+        const from = v < 0 ? 0 : up;
+        const to = from + v;
+        if (v > 0) up = to;
+        const y = (scales.y.getPixelForValue(from) + scales.y.getPixelForValue(to)) / 2;
+        labels.push({
+          text: (ds.bandLabel || ds.label) + ' ' + formatCountPlain(Math.abs(v)),
+          color: ds.borderColor || '#1f2430',
+          y: y
+        });
+      });
+      const net = chart.data.datasets.find(ds => ds.label === 'Net');
+      if (net && net.data[idx] != null) {
+        const nv = net.data[idx];
+        labels.push({
+          text: 'Net ' + (nv > 0 ? '+' : '') + formatCountPlain(nv),
+          color: '#1f2430',
+          y: scales.y.getPixelForValue(nv)
+        });
+      }
+      labels.sort((a, b) => a.y - b.y);
+      const gap = 18;
+      for (let i = 1; i < labels.length; i++) {
+        if (labels[i].y < labels[i - 1].y + gap) labels[i].y = labels[i - 1].y + gap;
+      }
+      for (let i = labels.length - 2; i >= 0; i--) {
+        if (labels[i].y > labels[i + 1].y - gap) labels[i].y = labels[i + 1].y - gap;
+      }
+      const x = Math.min(scales.x.getPixelForValue(idx) + 8, chartArea.right + 6);
+      ctx.save();
+      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      labels.forEach(label => {
+        ctx.fillStyle = label.color;
+        ctx.fillText(label.text, x, label.y);
+      });
+      ctx.restore();
+    }
+  };
+  const netLinePlugin = {
+    id: 'briefNetLine',
+    afterDatasetsDraw(chart) {
+      const cfg = chart.options.plugins && chart.options.plugins.briefNetLine;
+      if (!cfg) return;
+      const index = chart.data.datasets.findIndex(ds => ds.label === 'Net');
+      if (index < 0 || !chart.isDatasetVisible(index)) return;
+      const meta = chart.getDatasetMeta(index);
+      const { ctx, chartArea } = chart;
+      if (!chartArea || !meta.data.length) return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+      ctx.clip();
+      ctx.strokeStyle = '#1f2430';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      let started = false;
+      meta.data.forEach(pt => {
+        if (!pt || pt.skip) {
+          started = false;
+          return;
+        }
+        if (!started) {
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          started = true;
+        } else {
+          ctx.lineTo(pt.x, pt.y);
+        }
+        if (started) ctx.stroke();
+      });
+      ctx.restore();
+    }
+  };
+  const groupLabelPlugin = {
+    id: 'briefGroupLabels',
+    afterDatasetsDraw(chart) {
+      const cfg = chart.options.plugins && chart.options.plugins.briefGroupLabels;
+      if (!cfg || !cfg.groups) return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea) return;
+      ctx.save();
+      ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
+      ctx.fillStyle = '#1f2430';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      let prevRight = -Infinity;
+      cfg.groups.forEach(group => {
+        const x = scales.x.getPixelForValue(group.start);
+        const name = group.shortName || group.name;
+        if (x < prevRight + 8) return;
+        ctx.fillText(name, x, chartArea.top - 6);
+        prevRight = x + ctx.measureText(name).width;
+      });
+      ctx.restore();
+    }
+  };
+  Chart.register(lastPointPlugin, stackLabelPlugin, caseloadLabelPlugin, netLinePlugin, groupLabelPlugin);
 
   function baseOptions(hover, y, extra) {
     extra = extra || {};
@@ -385,15 +577,18 @@
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      layout: { padding: { right: extra.rightPad == null ? 52 : extra.rightPad, top: 8 } },
+      layout: { padding: { right: extra.rightPad == null ? 52 : extra.rightPad, top: extra.topPad == null ? 8 : extra.topPad } },
       plugins: {
         legend: { display: false },
         tooltip: { enabled: false, external: hoverExternal(hover) },
         briefLastPoint: extra.lastPoint || false,
-        briefStackLabels: extra.stackLabels || false
+        briefStackLabels: extra.stackLabels || false,
+        briefCaseloadLabels: extra.caseloadLabels || false,
+        briefNetLine: extra.netLine || false,
+        briefGroupLabels: extra.groupLabels || false
       },
-      scales: {
-        x: { stacked: !!extra.stacked, grid: { display: false }, ticks: { maxRotation: extra.rotate || 0, autoSkip: true, maxTicksLimit: extra.maxTicks || 8 } },
+      scales: extra.scales || {
+        x: { stacked: !!extra.stacked, grid: { display: false }, ticks: { maxRotation: extra.rotate || 0, autoSkip: extra.autoSkip !== false, maxTicksLimit: extra.maxTicks || 8 } },
         y: y
       }
     };
@@ -475,18 +670,11 @@
   }
 
   function participationDatasets(months) {
-    const datasets = [lineDataset(placeName(), months.map(m => personsAt(state.county, m)), '#FB7906', false)];
-    const legend = [{ label: placeName(), color: '#FB7906' }];
-    state.extraCounties.forEach((county, i) => {
-      if (county === state.county) return;
-      const color = EXTRA_COLORS[i % EXTRA_COLORS.length];
-      datasets.push(lineDataset(placeName(county), months.map(m => personsAt(county, m)), color, false));
-      legend.push({ label: placeName(county), color: color });
-    });
-    if (state.regionOnParticipation && state.county !== 'Statewide') {
-      const region = COUNTY_REGIONS[state.county];
-      datasets.push(lineDataset(region + ' region', months.map(m => regionPersons(state.county, m)), '#555', true));
-      legend.push({ label: region + ' region', color: '#555', dashed: true });
+    const datasets = [];
+    const legend = [];
+    if (state.allParticipants) {
+      datasets.push(lineDataset(placeName(), months.map(m => personsAt(state.county, m)), '#FB7906', false));
+      legend.push({ label: placeName(), color: '#FB7906' });
     }
     if (state.layers.age) {
       [['children', 'Children (under 18)', '#c9a227'], ['a1859', 'Age 18–59', '#5b3a8e'], ['elderly', '60+', '#1f2430']].forEach(band => {
@@ -539,47 +727,72 @@
       chartKind: 'line',
       categoryHeader: 'Month'
     });
-    const moveHost = block.querySelector('[data-plot="caseload"]');
-    if (moveHost) moveHost.hidden = !state.caseload;
-    if (state.caseload) renderCaseload(block, months);
-    else destroyChart('caseload');
   }
 
-  function renderCaseload(block, months) {
+  function renderCaseload(block) {
+    const months = rangeMonths();
     const plot = block.querySelector('[data-plot="caseload"]');
-    const bands = [
-      { key: 'caseApproved', label: 'Approved', color: '#4BA5BA' },
-      { key: 'rescinded', label: 'Other approvals', color: '#2E6F62' },
-      { key: 'reinstated', label: 'Reinstated', color: '#6BA3C4' },
-      { key: 'ict', label: 'ICT in', color: '#8B9AAB' }
-    ];
     const rows = months.map(m => movementForCounty(state.county, m, DATA.outcome_series));
-    const datasets = bands.map(b => ({
-      label: b.label,
-      data: rows.map(r => r ? r[b.key] : null),
-      backgroundColor: b.color,
-      borderColor: b.color,
-      stack: 'add'
+    const datasets = MOVEMENT_SERIES.map((s, i) => ({
+      type: 'line',
+      label: s.label,
+      bandLabel: s.label,
+      data: rows.map(row => {
+        if (!row || row[s.key] == null) return null;
+        return s.sign * row[s.key];
+      }),
+      backgroundColor: hexAlpha(s.color, 0.85),
+      borderColor: s.color,
+      borderWidth: 1,
+      pointRadius: 0,
+      fill: s.fill || stackFill(i),
+      tension: 0,
+      spanGaps: false,
+      stack: 'caseload',
+      yAxisID: 'y',
+      order: 1
     }));
     datasets.push({
-      label: 'Discontinuances',
-      data: rows.map(r => r ? -r.exits : null),
-      backgroundColor: '#FB7906',
-      borderColor: '#FB7906',
-      stack: 'exit'
+      type: 'line',
+      label: 'Net',
+      data: rows.map(row => row ? row.net : null),
+      borderColor: '#1f2430',
+      backgroundColor: '#1f2430',
+      pointRadius: 0,
+      borderWidth: 2,
+      fill: false,
+      tension: 0,
+      spanGaps: false,
+      yAxisID: 'y1',
+      order: 2
     });
+    const scaleExt = movementScaleExtents(rows);
     destroyChart('caseload');
     charts.caseload = new Chart(plot.querySelector('canvas'), {
-      type: 'bar',
+      type: 'line',
       data: { labels: months.map(formatMonthPlain), datasets: datasets },
-      options: baseOptions(plot.querySelector('.chart-hover'), {
-        stacked: true, ticks: { callback: v => formatCountPlain(v) }
-      }, { stacked: true, rightPad: 128, stackLabels: { percent: false } })
+      options: baseOptions(plot.querySelector('.chart-hover'), null, {
+        rightPad: 168,
+        caseloadLabels: true,
+        netLine: true,
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+          y: {
+            stacked: true, min: scaleExt.min, max: scaleExt.max,
+            ticks: { callback: v => formatCountPlain(v) },
+            grid: { color: ctx => ctx.tick.value === 0 ? '#c5c9d2' : '#f0f0f0' }
+          },
+          y1: {
+            stacked: false, min: scaleExt.min, max: scaleExt.max,
+            display: false, grid: { drawOnChartArea: false }
+          }
+        }
+      })
     });
-    paintLegend(plot.querySelector('.brief-legend'), bands.concat([{ label: 'Discontinuances', color: '#FB7906' }]).map(b => ({
-      label: b.label, color: b.color, swatch: true
-    })));
-    publishLine(plot.querySelector('.brief-plot-title') || block.querySelector('.brief-block-title'), charts.caseload, {
+    paintLegend(plot.querySelector('.brief-legend'), MOVEMENT_SERIES.map(s => ({
+      label: s.label, color: s.color, swatch: true
+    })).concat([{ label: 'Net', color: '#1f2430' }]));
+    publishLine(block.querySelector('.brief-block-title'), charts.caseload, {
       family: 'movement',
       title: 'Caseload movement',
       filename: CalFreshDownload.slug(placeName() + '-caseload'),
@@ -627,6 +840,104 @@
       chartKind: 'line',
       valueFormat: 'percent',
       categoryHeader: 'Month'
+    });
+    const lineupHost = block.querySelector('[data-plot="pct-lineup"]');
+    if (lineupHost) lineupHost.hidden = !state.pctLineup;
+    if (state.pctLineup) renderPctLineup(block);
+    else destroyChart('pctLineup');
+  }
+
+  function renderPctLineup(block) {
+    const month = monthAt(state.end);
+    const groups = [];
+    BUCKET_ORDER.forEach(size => {
+      const rows = sizeMembers(size).map(county => ({
+        county: county,
+        yoy: yoyAt(county, month),
+        persons: personsAt(county, month)
+      })).filter(r => r.yoy != null && r.persons).sort((a, b) => b.yoy - a.yoy);
+      if (rows.length) groups.push({ name: SIZE_DISPLAY[size] || size, size: size, rows: rows });
+    });
+    const labels = [];
+    const values = [];
+    const groupRanges = [];
+    groups.forEach(g => {
+      const start = labels.length;
+      g.rows.forEach(r => {
+        labels.push(r.county);
+        values.push(r.yoy);
+      });
+      groupRanges.push({
+        name: g.name,
+        shortName: g.size === 'X-Large' ? 'X-Large' : g.name,
+        start: start,
+        end: labels.length - 1,
+        rate: aggregateYoy(g.rows.map(r => r.county), month)
+      });
+    });
+    const plot = block.querySelector('[data-plot="pct-lineup"]');
+    const datasets = [{
+      type: 'bar',
+      label: 'Annual % change',
+      data: values,
+      backgroundColor: values.map(v => v >= 0 ? '#4BA5BA' : '#b5533f'),
+      borderColor: labels.map(c => c === state.county ? '#1f2430' : 'transparent'),
+      borderWidth: labels.map(c => c === state.county ? 2 : 0),
+      order: 2
+    }];
+    groupRanges.filter(g => g.end > g.start && g.rate != null).forEach(g => {
+      datasets.push({
+        type: 'line',
+        label: 'Aggregate rate (' + g.name + ')',
+        data: labels.map((_, i) => (i >= g.start && i <= g.end) ? g.rate : null),
+        borderColor: '#555',
+        borderDash: [5, 3],
+        pointRadius: 0,
+        borderWidth: 1.25,
+        fill: false,
+        spanGaps: false,
+        order: 1
+      });
+    });
+    const statewide = yoyAt('Statewide', month);
+    if (statewide != null && labels.length) {
+      datasets.push({
+        type: 'line',
+        label: 'California rate',
+        data: labels.map(() => statewide),
+        borderColor: 'rgba(31,36,48,0.45)',
+        pointRadius: 0,
+        borderWidth: 2,
+        fill: false,
+        spanGaps: false,
+        order: 0
+      });
+    }
+    destroyChart('pctLineup');
+    charts.pctLineup = new Chart(plot.querySelector('canvas'), {
+      type: 'bar',
+      data: { labels: labels, datasets: datasets },
+      options: baseOptions(plot.querySelector('.chart-hover'), {
+        beginAtZero: true, ticks: { callback: v => v + '%' }
+      }, {
+        rightPad: 8, rotate: 90, maxTicks: 60, autoSkip: false, topPad: 28,
+        groupLabels: { groups: groupRanges }
+      })
+    });
+    paintLegend(plot.querySelector('.brief-legend'), [
+      { label: 'Increase', color: '#4BA5BA', swatch: true },
+      { label: 'Decrease', color: '#b5533f', swatch: true },
+      { label: 'Aggregate rate (county size)', color: '#555', dashed: true },
+      { label: 'California rate', color: 'rgba(31,36,48,0.45)' }
+    ]);
+    publishLine(plot.querySelector('.brief-plot-title') || block.querySelector('.brief-block-title'), charts.pctLineup, {
+      family: 'countyChange',
+      title: 'Annual % Change in CalFresh Participation by County',
+      filename: CalFreshDownload.slug(placeName() + '-annual-change-by-county'),
+      selection: [formatMonthPlain(month), 'Grouped by county size'],
+      chartKind: 'column',
+      valueFormat: 'percent',
+      categoryHeader: 'County'
     });
   }
 
@@ -862,6 +1173,72 @@
       chartKind: 'line',
       categoryHeader: 'Month'
     });
+    const recertLateHost = block.querySelector('[data-recert="late"]');
+    const recertLagHost = block.querySelector('[data-recert="lag"]');
+    if (recertLateHost) recertLateHost.hidden = !state.timelinessRecert;
+    if (recertLagHost) recertLagHost.hidden = !state.timelinessRecert;
+    destroyChart('recertLate');
+    destroyChart('recertLag');
+    if (!state.timelinessRecert) return;
+    const recertLate = months.map(m => {
+      const row = timelinessForCounty(state.county, m, DATA.outcome_series);
+      return row ? row.recertOverdue : null;
+    });
+    charts.recertLate = new Chart(recertLateHost.querySelector('canvas'), {
+      type: 'line',
+      data: {
+        labels: months.map(formatMonthPlain),
+        datasets: [lineDataset('Overdue (county-caused)', recertLate, '#1F2430', false)]
+      },
+      options: baseOptions(recertLateHost.querySelector('.chart-hover'), {
+        min: 0, ticks: { callback: v => v + '%' }
+      }, { lastPoint: { format: 'pct' } })
+    });
+    publishLine(recertLateHost.querySelector('.brief-plot-title'), charts.recertLate, {
+      family: 'timeliness',
+      title: 'Processed late, recertifications',
+      filename: CalFreshDownload.slug(placeName() + '-recert-late'),
+      selection: [placeName(), formatMonthPlain(monthAt(state.start)) + ' – ' + formatMonthPlain(monthAt(state.end))],
+      chartKind: 'line',
+      valueFormat: 'percent',
+      categoryHeader: 'Month'
+    });
+    const lagShares = months.map(m => {
+      const row = timelinessForCounty(state.county, m, DATA.outcome_series);
+      if (!row) return null;
+      const counts = RECERT_LAG_STACK.map(s => row[s.key]);
+      if (counts.some(v => v == null)) return null;
+      const total = counts.reduce((a, b) => a + b, 0);
+      if (!total) return null;
+      const shares = {};
+      RECERT_LAG_STACK.forEach(s => { shares[s.key] = 100 * row[s.key] / total; });
+      return shares;
+    });
+    const lagDatasets = RECERT_LAG_STACK.map(s => ({
+      label: s.shortLabel || s.label,
+      data: lagShares.map(row => row ? row[s.key] : null),
+      backgroundColor: s.color,
+      borderColor: s.color,
+      borderWidth: 0,
+      stack: 'lag'
+    }));
+    charts.recertLag = new Chart(recertLagHost.querySelector('canvas'), {
+      type: 'bar',
+      data: { labels: months.map(formatMonthPlain), datasets: lagDatasets },
+      options: baseOptions(recertLagHost.querySelector('.chart-hover'), {
+        stacked: true, min: 0, max: 100, ticks: { callback: v => v + '%' }
+      }, { stacked: true, rightPad: 128, stackLabels: true })
+    });
+    publishLine(recertLagHost.querySelector('.brief-plot-title'), charts.recertLag, {
+      family: 'timeliness',
+      title: 'How long overdue',
+      filename: CalFreshDownload.slug(placeName() + '-recert-lag'),
+      selection: [placeName(), formatMonthPlain(monthAt(state.start)) + ' – ' + formatMonthPlain(monthAt(state.end))],
+      chartKind: 'column',
+      stacked: true,
+      valueFormat: 'percent',
+      categoryHeader: 'Month'
+    });
   }
 
   function drawDue(chartId, canvas, hover, row) {
@@ -887,7 +1264,10 @@
 
   function renderChurn(block) {
     const title = block.querySelector('.brief-block-title');
-    title.textContent = state.churnSplit ? 'Recertification and SAR 7 outcomes' : 'Recertification and SAR 7 outcomes';
+    const both = state.churnRecert && state.churnSar7;
+    title.textContent = both
+      ? 'Recertification and SAR 7 outcomes'
+      : (state.churnRecert ? 'Recertification outcomes' : 'SAR 7 outcomes');
     if (title.dataset.custom !== '1') {
       title.dataset.suggested = title.textContent;
     }
@@ -895,12 +1275,12 @@
     host.innerHTML = '';
     destroyPrefix('churn');
     const series = DATA.churn_series[state.county];
-    if (state.churnSplit) {
+    const parts = [];
+    if (state.churnRecert) parts.push({ id: 'recert', label: 'Recertification', row: placeDueRow(series, 'recert', state.churnMonth) });
+    if (state.churnSar7) parts.push({ id: 'sar7', label: 'SAR 7', row: placeDueRow(series, 'sar7', state.churnMonth) });
+    if (parts.length > 1) {
       host.className = 'brief-split';
-      [
-        { id: 'recert', label: 'Recertification', row: placeDueRow(series, 'recert', state.churnMonth) },
-        { id: 'sar7', label: 'SAR 7', row: placeDueRow(series, 'sar7', state.churnMonth) }
-      ].forEach(part => {
+      parts.forEach(part => {
         const col = document.createElement('div');
         const plot = makePlot(col, 'churn-' + part.id, true, false, part.label);
         host.appendChild(col);
@@ -916,15 +1296,16 @@
           categoryHeader: 'Month'
         });
       });
-    } else {
+    } else if (parts.length === 1) {
       host.className = '';
-      const plot = makePlot(host, 'churn-combined', true, false);
-      const chart = drawDue('churn-combined', plot.canvas, plot.hover, combinedDueRow(series, state.churnMonth));
+      const part = parts[0];
+      const plot = makePlot(host, 'churn-' + part.id, true, false);
+      const chart = drawDue('churn-' + part.id, plot.canvas, plot.hover, part.row);
       publishLine(title, chart, {
         family: 'churnDue',
-        title: title.textContent.trim(),
-        filename: CalFreshDownload.slug(placeName() + '-churn'),
-        selection: [placeName(), 'Combined recertification and SAR 7', formatMonthPlain(state.churnMonth)],
+        title: part.label,
+        filename: CalFreshDownload.slug(placeName() + '-' + part.id),
+        selection: [placeName(), part.label, formatMonthPlain(state.churnMonth)],
         chartKind: 'column',
         stacked: true,
         valueFormat: 'percent',
@@ -977,7 +1358,7 @@
     handle.type = 'button';
     handle.className = 'brief-handle';
     handle.setAttribute('aria-label', 'Drag to reorder ' + def.label);
-    handle.textContent = '↕';
+    handle.textContent = 'Drag';
     const title = document.createElement('h3');
     title.className = 'brief-block-title';
     title.id = def.id + 'Title';
@@ -995,15 +1376,18 @@
     if (def.id === 'participation') {
       const plot = makePlot(el, 'participation-canvas', false, false);
       plot.plot.dataset.plot = 'participation';
-      const move = document.createElement('div');
-      move.dataset.plot = 'caseload';
-      move.hidden = true;
-      const movePlot = makePlot(move, 'caseload-canvas', false, false, 'Caseload movement');
-      movePlot.plot.dataset.plot = 'caseload';
-      el.appendChild(move);
+    } else if (def.id === 'caseload') {
+      const plot = makePlot(el, 'caseload-canvas', false, false);
+      plot.plot.dataset.plot = 'caseload';
     } else if (def.id === 'pct') {
       const plot = makePlot(el, 'pct-canvas', false, false);
       plot.plot.dataset.plot = 'pct';
+      const lineup = document.createElement('div');
+      lineup.dataset.plot = 'pct-lineup';
+      lineup.hidden = true;
+      const lineupPlot = makePlot(lineup, 'pct-lineup-canvas', false, true, 'Annual % Change in CalFresh Participation by County');
+      lineupPlot.plot.dataset.plot = 'pct-lineup';
+      el.appendChild(lineup);
     } else if (def.id === 'outcomes') {
       const host = document.createElement('div');
       host.dataset.outcomesHost = '1';
@@ -1023,6 +1407,18 @@
       const daysPlot = makePlot(days, 'days-canvas', false, false, 'Average Days to Process');
       daysPlot.plot.dataset.plot = 'days';
       el.appendChild(days);
+      const recertLate = document.createElement('div');
+      recertLate.hidden = true;
+      recertLate.dataset.recert = 'late';
+      const recertLatePlot = makePlot(recertLate, 'recert-late-canvas', false, false, 'Processed late, recertifications');
+      recertLatePlot.plot.dataset.plot = 'recert-late';
+      el.appendChild(recertLate);
+      const recertLag = document.createElement('div');
+      recertLag.hidden = true;
+      recertLag.dataset.recert = 'lag';
+      const recertLagPlot = makePlot(recertLag, 'recert-lag-canvas', false, false, 'How long overdue');
+      recertLagPlot.plot.dataset.plot = 'recert-lag';
+      el.appendChild(recertLag);
     } else if (def.id === 'churn') {
       const host = document.createElement('div');
       host.dataset.churnHost = '1';
@@ -1036,44 +1432,73 @@
       el.appendChild(note);
     }
 
-    handle.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      dragId = def.id;
-      el.classList.add('is-dragging');
-      handle.setPointerCapture(e.pointerId);
-    });
-    function moveDrag(e) {
-      if (dragId !== def.id) return;
-      el.style.pointerEvents = 'none';
-      const over = document.elementFromPoint(e.clientX, e.clientY);
-      el.style.pointerEvents = '';
-      const target = over && over.closest('.brief-block');
-      if (!target || target === el || target.hidden) return;
-      const rect = target.getBoundingClientRect();
-      const before = e.clientY < rect.top + rect.height / 2;
-      const host = document.getElementById('briefBlocks');
-      host.insertBefore(el, before ? target : target.nextSibling);
-    }
-    handle.addEventListener('pointermove', moveDrag);
-    window.addEventListener('pointermove', moveDrag);
-    function endDrag() {
-      if (dragId !== def.id) return;
-      dragId = null;
-      el.classList.remove('is-dragging');
-      state.order = Array.from(document.querySelectorAll('#briefBlocks .brief-block')).map(node => node.dataset.block);
-    }
-    handle.addEventListener('pointerup', endDrag);
-    handle.addEventListener('pointercancel', endDrag);
-    window.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointerdown', (e) => startBlockDrag(e, def.id, el));
+    handle.addEventListener('mousedown', (e) => startBlockDrag(e, def.id, el));
     return el;
   }
+
+  function startBlockDrag(e, id, el) {
+    if (e.button != null && e.button !== 0) return;
+    if (drag && drag.id === id) return;
+    e.preventDefault();
+    drag = { id: id, el: el, startY: e.clientY, dy: 0 };
+    el.classList.add('is-dragging');
+    document.body.classList.add('brief-dragging');
+    el.style.position = 'relative';
+    el.style.zIndex = '6';
+  }
+  function moveBlockDrag(e) {
+    if (!drag) return;
+    const y = e.clientY;
+    drag.dy = y - drag.startY;
+    drag.el.style.transform = 'translateY(' + drag.dy + 'px)';
+    const host = document.getElementById('briefBlocks');
+    const others = Array.from(host.querySelectorAll('.brief-block')).filter(node => !node.hidden && node !== drag.el);
+    let placed = false;
+    for (let i = 0; i < others.length; i++) {
+      const rect = others[i].getBoundingClientRect();
+      if (y < rect.top + rect.height / 2) {
+        if (drag.el.nextSibling !== others[i]) {
+          host.insertBefore(drag.el, others[i]);
+          drag.startY = y;
+          drag.dy = 0;
+          drag.el.style.transform = '';
+        }
+        placed = true;
+        break;
+      }
+    }
+    if (!placed && others.length) {
+      const last = others[others.length - 1];
+      if (last.nextSibling !== drag.el) {
+        host.appendChild(drag.el);
+        drag.startY = y;
+        drag.dy = 0;
+        drag.el.style.transform = '';
+      }
+    }
+  }
+  function endBlockDrag() {
+    if (!drag) return;
+    drag.el.classList.remove('is-dragging');
+    drag.el.style.transform = '';
+    drag.el.style.zIndex = '';
+    document.body.classList.remove('brief-dragging');
+    drag = null;
+    state.order = Array.from(document.querySelectorAll('#briefBlocks .brief-block')).map(node => node.dataset.block);
+  }
+  document.addEventListener('pointermove', moveBlockDrag);
+  document.addEventListener('mousemove', moveBlockDrag);
+  document.addEventListener('pointerup', endBlockDrag);
+  document.addEventListener('mouseup', endBlockDrag);
+  document.addEventListener('pointercancel', endBlockDrag);
 
   function renderFooter() {
     const bits = [];
     if (state.on.participation || state.on.pct) {
       bits.push('<a href="https://www.cdss.ca.gov/inforesources/data-portal/research-and-data/calfresh-data-dashboard">CDSS CalFresh Data Dashboard</a>');
     }
-    if (state.on.outcomes || state.on.procedural || state.on.timeliness || state.caseload) {
+    if (state.on.outcomes || state.on.procedural || state.on.timeliness || state.on.caseload) {
       bits.push('<a href="https://www.cdss.ca.gov/inforesources/research-and-data/calfresh-data-tables/cf296">CF296</a> (<a href="https://www.cdss.ca.gov/Portals/9/Additional-Resources/Letters-and-Notices/ACLs/2022/22-85.pdf">ACL 22-85</a>)');
     }
     if (state.on.churn || state.on.timeliness) {
@@ -1099,14 +1524,15 @@
       if (!state.on[id]) {
         destroyChart(id);
         destroyPrefix(id);
-        if (id === 'participation') destroyChart('caseload');
+        if (id === 'pct') destroyChart('pctLineup');
         if (id === 'outcomes') { destroyPrefix('outcomes'); destroyChart('lineup'); }
-        if (id === 'timeliness') { destroyChart('late'); destroyChart('days'); }
+        if (id === 'timeliness') { destroyChart('late'); destroyChart('days'); destroyChart('recertLate'); destroyChart('recertLag'); }
         if (id === 'churn') destroyPrefix('churn');
         return;
       }
       if (id === 'participation') renderParticipation(block);
       else if (id === 'pct') renderPct(block);
+      else if (id === 'caseload') renderCaseload(block);
       else if (id === 'outcomes') renderOutcomes(block);
       else if (id === 'procedural') renderProcedural(block);
       else if (id === 'timeliness') renderTimeliness(block);
@@ -1190,6 +1616,10 @@
     host.appendChild(fold(BLOCKS[0], body => {
       const layers = document.createElement('div');
       layers.className = 'brief-opt-row';
+      layers.appendChild(checkbox('All', state.allParticipants, on => {
+        state.allParticipants = on;
+        render();
+      }));
       LAYER_OPTS.forEach(opt => {
         layers.appendChild(checkbox(opt.label, state.layers[opt.id], on => {
           state.layers[opt.id] = on;
@@ -1197,32 +1627,33 @@
         }));
       });
       body.appendChild(layers);
-      body.appendChild(checkbox('Add the regional rate', state.regionOnParticipation, on => {
-        state.regionOnParticipation = on;
-        render();
-      }));
-      body.appendChild(checkbox('Caseload movement', state.caseload, on => {
-        state.caseload = on;
-        render();
-      }));
-      const note = document.createElement('p');
-      note.className = 'brief-note';
-      note.textContent = 'Add other counties';
-      body.appendChild(note);
-      body.appendChild(countyPicks(() => {}));
     }));
     host.appendChild(fold(BLOCKS[1], body => {
       body.appendChild(checkbox('Add the regional rate', state.regionOnPct, on => {
         state.regionOnPct = on;
         render();
       }));
+      body.appendChild(checkbox('Add a complete county lineup', state.pctLineup, on => {
+        state.pctLineup = on;
+        render();
+      }));
       const note = document.createElement('p');
       note.className = 'brief-note';
       note.textContent = 'Add other counties';
       body.appendChild(note);
       body.appendChild(countyPicks(() => {}));
     }));
-    host.appendChild(fold(BLOCKS[2], body => {
+    const caseloadRow = document.createElement('div');
+    caseloadRow.className = 'brief-fold';
+    const caseloadHead = document.createElement('div');
+    caseloadHead.className = 'brief-fold-head';
+    caseloadHead.appendChild(checkbox(BLOCKS[2].label, state.on.caseload, on => {
+      state.on.caseload = on;
+      render();
+    }));
+    caseloadRow.appendChild(caseloadHead);
+    host.appendChild(caseloadRow);
+    host.appendChild(fold(BLOCKS[3], body => {
       body.appendChild(checkbox('College student applications', state.outcomesStudents, on => {
         state.outcomesStudents = on;
         render();
@@ -1236,23 +1667,41 @@
         render();
       }));
     }));
-    host.appendChild(fold(BLOCKS[3], body => {
+    host.appendChild(fold(BLOCKS[4], body => {
       const note = document.createElement('p');
       note.className = 'brief-note';
       note.textContent = 'This block is the 1% estimate for the last month of the date range.';
       body.appendChild(note);
     }));
-    host.appendChild(fold(BLOCKS[4], body => {
+    host.appendChild(fold(BLOCKS[5], body => {
       const note = document.createElement('p');
       note.className = 'brief-note';
-      note.textContent = 'Applications only: share decided after 30 days, after 3 days if expedited, and average days to process.';
+      note.textContent = 'Applications: share decided after 30 days, after 3 days if expedited, and average days to process.';
       body.appendChild(note);
-    }));
-    host.appendChild(fold(BLOCKS[5], body => {
-      body.appendChild(checkbox('Show recertification and SAR 7 side by side', state.churnSplit, on => {
-        state.churnSplit = on;
+      body.appendChild(checkbox('Add the recertification chart', state.timelinessRecert, on => {
+        state.timelinessRecert = on;
         render();
       }));
+    }));
+    host.appendChild(fold(BLOCKS[6], body => {
+      const recertPick = checkbox('Recertification', state.churnRecert, on => {
+        if (!on && !state.churnSar7) {
+          recertPick.querySelector('input').checked = true;
+          return;
+        }
+        state.churnRecert = on;
+        render();
+      });
+      const sarPick = checkbox('SAR 7', state.churnSar7, on => {
+        if (!on && !state.churnRecert) {
+          sarPick.querySelector('input').checked = true;
+          return;
+        }
+        state.churnSar7 = on;
+        render();
+      });
+      body.appendChild(recertPick);
+      body.appendChild(sarPick);
     }));
   }
 
