@@ -1769,6 +1769,23 @@
       render();
     });
     document.getElementById('briefPrint').addEventListener('click', () => window.print());
+    document.getElementById('briefSvg').addEventListener('click', () => {
+      const button = document.getElementById('briefSvg');
+      const status = document.getElementById('briefSvgStatus');
+      button.disabled = true;
+      if (status) status.textContent = 'Preparing the SVG…';
+      const job = CalFreshDownload.downloadPageSvg(
+        document.getElementById('briefSheet'),
+        CalFreshDownload.slug(placeName() + '-one-pager')
+      );
+      Promise.resolve(job).catch(err => {
+        if (status) status.textContent = 'Could not download.';
+        if (typeof console !== 'undefined') console.error(err);
+      }).finally(() => {
+        button.disabled = false;
+        if (status && status.textContent === 'Preparing the SVG…') status.textContent = '';
+      });
+    });
     document.getElementById('briefControls').addEventListener('submit', (e) => e.preventDefault());
     render();
   }

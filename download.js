@@ -1926,7 +1926,8 @@
       parts.join('') + '</svg>';
   }
 
-  function prepareSvgClone(live, clone) {
+  function prepareSvgClone(live, clone, options) {
+    options = options || {};
     clone.hidden = false;
     clone.removeAttribute('hidden');
     clone.querySelectorAll('[hidden]').forEach(el => el.remove());
@@ -1935,7 +1936,8 @@
       if (el.closest('.line-legend')) return;
       el.remove();
     });
-    clone.querySelectorAll('.brief-legend, .line-legend').forEach(el => el.remove());
+    if (options.keepBriefLegend) clone.querySelectorAll('.line-legend').forEach(el => el.remove());
+    else clone.querySelectorAll('.brief-legend, .line-legend').forEach(el => el.remove());
     clone.querySelectorAll('.chart-holder, .chart-plot').forEach(el => {
       el.style.overflow = 'visible';
     });
@@ -2040,7 +2042,63 @@
     return lines;
   }
 
-  function sheetToSvg(sheet) {
+  function svgHex(color) {
+    return '#' + cssColorToHex(color);
+  }
+
+  function collectSvgPieces(scope, origin, idPrefix) {
+    const parts = [];
+    let chartN = 0;
+    scope.querySelectorAll('.chart-svg-chart, .county-map svg').forEach(svg => {
+      chartN += 1;
+      const box = svg.getBoundingClientRect();
+      const x = box.left - origin.left;
+      const y = box.top - origin.top;
+      const prefix = idPrefix + '-c' + chartN + '-';
+      const inner = svg.innerHTML
+        .replace(/\sid="([^"]+)"/g, ' id="' + prefix + '$1"')
+        .replace(/url\(#([^)]+)\)/g, 'url(#' + prefix + '$1)');
+      const vb = svg.viewBox && svg.viewBox.baseVal;
+      let transform = 'translate(' + x + ' ' + y + ')';
+      if (vb && vb.width && vb.height && (Math.abs(vb.width - box.width) > 1 || Math.abs(vb.height - box.height) > 1)) {
+        transform += ' scale(' + (box.width / vb.width) + ' ' + (box.height / vb.height) + ')';
+      }
+      parts.push('<g id="' + svgEsc(prefix + 'chart') + '" transform="' + transform + '">' + inner + '</g>');
+    });
+    scope.querySelectorAll('.chart-png-swatch, .brief-legend i').forEach(mark => {
+      const box = mark.getBoundingClientRect();
+      const swatch = mark.classList.contains('is-fill') || mark.classList.contains('swatch');
+      const color = swatch
+        ? (window.getComputedStyle(mark).backgroundColor || window.getComputedStyle(mark).color)
+        : window.getComputedStyle(mark).color;
+      const x = box.left - origin.left;
+      const y = box.top - origin.top;
+      if (swatch && box.height > 1) {
+        parts.push('<rect x="' + x + '" y="' + y + '" width="' + box.width + '" height="' + box.height +
+          '" fill="' + svgHex(color) + '"/>');
+        return;
+      }
+      const mid = y + box.height / 2;
+      const dash = mark.classList.contains('is-dashed') || mark.classList.contains('dashed') ? ' stroke-dasharray="5 3"' : '';
+      parts.push('<line x1="' + x + '" y1="' + mid + '" x2="' + (x + Math.max(box.width, 18)) +
+        '" y2="' + mid + '" stroke="' + svgHex(color) + '" stroke-width="2"' + dash + '/>');
+    });
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.parentElement && !node.parentElement.closest('svg')) {
+        textLines(node, origin).forEach(line => {
+          parts.push('<text x="' + line.x + '" y="' + line.y + '" font-family="' + line.family +
+            '" font-size="' + line.size + '" font-weight="' + svgEsc(line.weight) + '" fill="' + svgHex(line.fill) + '">' +
+            svgEsc(line.text) + '</text>');
+        });
+      }
+      node = walker.nextNode();
+    }
+    return parts;
+  }
+
+  function sheetToSvg(sheet, groups) {
     const origin = sheet.getBoundingClientRect();
     let width = Math.ceil(origin.width);
     let height = Math.ceil(origin.height);
@@ -2051,52 +2109,62 @@
     });
     const parts = [];
     parts.push('<rect x="0" y="0" width="' + width + '" height="' + height + '" fill="#ffffff"/>');
-    let chartN = 0;
-    sheet.querySelectorAll('.chart-svg-chart, .county-map svg, svg.chart-svg-chart').forEach(svg => {
-      chartN += 1;
-      const box = svg.getBoundingClientRect();
-      const x = box.left - origin.left;
-      const y = box.top - origin.top;
-      const prefix = 's' + chartN + '-';
-      let inner = svg.innerHTML
-        .replace(/\sid="([^"]+)"/g, ' id="' + prefix + '$1"')
-        .replace(/url\(#([^)]+)\)/g, 'url(#' + prefix + '$1)');
-      const vb = svg.viewBox && svg.viewBox.baseVal;
-      let transform = 'translate(' + x + ' ' + y + ')';
-      if (vb && vb.width && vb.height && (Math.abs(vb.width - box.width) > 1 || Math.abs(vb.height - box.height) > 1)) {
-        transform += ' scale(' + (box.width / vb.width) + ' ' + (box.height / vb.height) + ')';
-      }
-      parts.push('<g transform="' + transform + '">' + inner + '</g>');
-    });
-    sheet.querySelectorAll('.chart-png-swatch').forEach(swatch => {
-      const box = swatch.getBoundingClientRect();
-      const color = window.getComputedStyle(swatch).backgroundColor || window.getComputedStyle(swatch).color;
-      const fill = swatch.classList.contains('is-fill');
-      if (fill) {
-        parts.push('<rect x="' + (box.left - origin.left) + '" y="' + (box.top - origin.top) +
-          '" width="' + box.width + '" height="' + box.height + '" fill="' + svgEsc(color) + '"/>');
-      } else {
-        const y = box.top - origin.top + box.height / 2;
-        const dash = swatch.classList.contains('is-dashed') ? ' stroke-dasharray="5 3"' : '';
-        parts.push('<line x1="' + (box.left - origin.left) + '" y1="' + y + '" x2="' + (box.right - origin.left) +
-          '" y2="' + y + '" stroke="' + svgEsc(window.getComputedStyle(swatch).color) + '" stroke-width="2"' + dash + '/>');
-      }
-    });
-    const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-      if (!node.parentElement.closest('svg')) {
-        textLines(node, origin).forEach(line => {
-          parts.push('<text x="' + line.x + '" y="' + line.y + '" font-family="' + line.family +
-            '" font-size="' + line.size + '" font-weight="' + svgEsc(line.weight) + '" fill="' + svgEsc(line.fill) + '">' +
-            svgEsc(line.text) + '</text>');
-        });
-      }
-      node = walker.nextNode();
+    if (groups && groups.length) {
+      const used = {};
+      groups.forEach((group, index) => {
+        const box = group.getBoundingClientRect();
+        if (box.width < 1 || box.height < 1) return;
+        let id = group.getAttribute('data-svg-group') || ('section-' + (index + 1));
+        if (used[id]) id = id + '-' + (index + 1);
+        used[id] = true;
+        const inner = collectSvgPieces(group, box, id).join('');
+        if (!inner) return;
+        parts.push('<g id="' + svgEsc(id) + '" transform="translate(' + (box.left - origin.left) + ' ' +
+          (box.top - origin.top) + ')">' + inner + '</g>');
+      });
+    } else {
+      parts.push(collectSvgPieces(sheet, origin, 'chart').join(''));
     }
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
       '" viewBox="0 0 ' + width + ' ' + height + '">' + parts.join('') + '</svg>';
+  }
+
+  async function downloadPageSvg(root, filename) {
+    const sheet = document.createElement('div');
+    sheet.className = 'chart-png-sheet';
+    const clone = root.cloneNode(true);
+    prepareSvgClone(root, clone, { keepBriefLegend: true });
+    const header = document.createElement('div');
+    header.setAttribute('data-svg-group', 'headline');
+    ['.brief-kicker', '.brief-headline', '.brief-intro'].forEach(sel => {
+      const el = clone.querySelector(sel);
+      if (el) header.appendChild(el);
+    });
+    if (header.textContent.replace(/\s+/g, '').length) clone.insertBefore(header, clone.firstChild);
+    clone.querySelectorAll('.brief-block').forEach((block, index) => {
+      const title = block.querySelector('.brief-block-title, h3, h4');
+      block.setAttribute('data-svg-group', slug((title && title.textContent) || ('block-' + (index + 1))));
+    });
+    const footer = clone.querySelector('.brief-footer');
+    if (footer) footer.setAttribute('data-svg-group', 'sources');
+    sheet.appendChild(clone);
+    const host = document.createElement('div');
+    host.className = 'chart-png-host';
+    host.style.width = ((root && root.offsetWidth) || 800) + 'px';
+    host.appendChild(sheet);
+    document.body.appendChild(host);
+    try {
+      await nextFrame();
+      const groups = Array.from(sheet.querySelectorAll('[data-svg-group]'));
+      const svg = sheetToSvg(sheet, groups);
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      triggerUrlDownload(url, (filename || 'one-pager') + '.svg');
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      host.remove();
+    }
   }
 
   async function downloadSvg(spec, anchor, menu) {
@@ -2348,6 +2416,7 @@
     publish: publish,
     publishTable: publishTable,
     pin: pin,
-    slug: slug
+    slug: slug,
+    downloadPageSvg: downloadPageSvg
   };
 });
