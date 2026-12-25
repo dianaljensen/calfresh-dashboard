@@ -3588,27 +3588,50 @@ async function startLiveBriefDashboard(initDashboard) {
     statusEl.className = 'prototype-note';
     statusEl.innerHTML = 'Loading current data...';
 
-    const [monthlyLoaded, outcomeLoaded, cf18Loaded] = await Promise.all([
+    const [monthlyLoaded, ageLoaded, outcomeLoaded, masterLoaded, cf18Loaded, daysLoaded, quarterlyLoaded] = await Promise.all([
       loadMonthlyRows(),
+      loadAgeRows(),
       loadOutcomeRows(),
-      loadCf18ChurnRows()
+      loadMonthlyParsed(),
+      loadCf18ChurnRows(),
+      loadCf18DaysRows(),
+      loadQuarterlyDaysRows()
     ]);
     const monthlyRows = monthlyLoaded.rows || [];
     DATA = buildDashboardData({
       monthly: toColumnBlock(monthlyRows, MONTHLY_ROW_COLUMNS),
-      age_bands: toColumnBlock([], ['county', 'period', 'elderly', 'a1859', 'children'])
+      age_bands: toColumnBlock(ageLoaded.rows || [], ['county', 'period', 'elderly', 'a1859', 'children'])
     });
     const outcomes = buildOutcomesData(outcomeLoaded.rows, DATA.county_meta);
     DATA.outcome_series = outcomes.series;
     DATA.outcome_months = outcomes.months;
+    const masterParsed = masterLoaded.parsed;
+    DATA.student_series = buildStudentSeries(
+      csvToStudentOutcomeRows(masterParsed),
+      DATA.months,
+      DATA.all_counties
+    );
+    const extra = ingestMasterExplore(masterParsed, DATA.months, DATA.all_counties);
+    DATA.ssi_series = extra.ssi_series;
+    DATA.student_denial_series = extra.student_denial_series;
+    DATA.days_series = buildDaysSeries(
+      daysLoaded.rows,
+      quarterlyLoaded.rows,
+      DATA.months,
+      DATA.all_counties
+    );
     const churn = buildChurnData(cf18Loaded.rows, DATA.county_meta);
     DATA.churn_series = churn.series;
     DATA.churn_months = churn.months;
     DATA.churn_latest = churn.latest_complete_month;
     DATA.due_stack = churn.due_stack;
     DATA.benefit_by_month = statewideBenefitByMonth(monthlyRows);
-    const fetchedAt = [monthlyLoaded.fetchedAt, outcomeLoaded.fetchedAt, cf18Loaded.fetchedAt]
-      .filter(t => typeof t === 'number' && isFinite(t));
+    DATA.benefit_per_person_by_month = statewideBenefitPerPersonByMonth(monthlyRows);
+    DATA.ssi_benefit_by_month = statewideSsiApprovedBenefitByMonth(DATA.ssi_series);
+    const fetchedAt = [
+      monthlyLoaded.fetchedAt, ageLoaded.fetchedAt, outcomeLoaded.fetchedAt,
+      masterLoaded.fetchedAt, cf18Loaded.fetchedAt, daysLoaded.fetchedAt, quarterlyLoaded.fetchedAt
+    ].filter(t => typeof t === 'number' && isFinite(t));
     setFeedStatus(statusEl, fetchedAt.length ? Math.min.apply(null, fetchedAt) : Date.now());
     mainEl.hidden = false;
     initDashboard();

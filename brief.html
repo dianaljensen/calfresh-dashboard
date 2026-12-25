@@ -5,8 +5,8 @@
 <title>County one-pager — CalFresh Data Explorer</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
-<script src="data.js?v=20261209"></script>
-<script src="download.js?v=20261215e"></script>
+<script src="data.js?v=20261221"></script>
+<script src="download.js?v=20261221pages"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;800&display=swap" rel="stylesheet">
@@ -30,7 +30,7 @@
     background: var(--bg);
     color: var(--ink);
   }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 24px 60px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 24px 60px; }
   header.page-head { margin-bottom: 6px; }
   a.brand {
     display: flex; align-items: center; gap: 10px;
@@ -65,13 +65,32 @@
     font: inherit; font-size: 13px; font-weight: 400; color: var(--ink);
     padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff;
   }
-  .brief-checks { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; font-weight: 400; color: var(--ink); }
-  .brief-checks label { flex-direction: row; align-items: center; font-weight: 400; color: var(--ink); }
-  .brief-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
-  .brief-print {
-    font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: var(--dark-blue);
-    border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer;
+  .brief-checks { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 400; color: var(--ink); }
+  .brief-fold { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .brief-fold-head { display: flex; align-items: center; gap: 8px; }
+  .brief-fold-head label { flex-direction: row; align-items: center; font-weight: 700; color: var(--ink); }
+  .brief-fold-toggle {
+    margin-left: auto; border: 0; background: none; padding: 0;
+    font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); cursor: pointer;
   }
+  .brief-fold-body { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .brief-fold.is-open .brief-fold-body { display: block; }
+  .brief-fold-body label { flex-direction: row; align-items: center; font-weight: 400; color: var(--ink); margin: 0 12px 6px 0; }
+  .brief-opt-row { display: flex; flex-wrap: wrap; gap: 4px 0; }
+  .brief-county-picks { display: flex; flex-wrap: wrap; gap: 4px 10px; max-height: 120px; overflow: auto; margin-top: 4px; }
+  .brief-county-picks label { font-size: 12px; }
+  .brief-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  .brief-print, .brief-svg {
+    font: inherit; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 6px 12px; cursor: pointer;
+  }
+  .brief-print {
+    color: #fff; background: var(--dark-blue); border: 0;
+  }
+  .brief-svg {
+    color: var(--dark-blue); background: #fff; border: 1px solid var(--dark-blue);
+  }
+  .brief-svg:disabled { opacity: 0.6; cursor: default; }
+  .brief-action-status { font-size: 12px; color: var(--muted); }
   .brief-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
   .brief-sheet {
     background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 22px 22px 16px;
@@ -94,10 +113,25 @@
   .brief-block { margin: 0 0 18px; position: relative; }
   .brief-block-bar { display: flex; align-items: flex-start; gap: 8px; }
   .brief-handle {
-    flex: none; margin-top: 4px; width: 22px; height: 22px; border: 1px solid var(--line);
-    border-radius: 4px; background: #fff; color: var(--muted); cursor: grab; font-size: 14px; line-height: 1;
+    flex: none; margin-top: 1px; min-width: 52px; height: 28px; padding: 0 8px;
+    border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--muted);
+    cursor: grab; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1;
+    touch-action: none; user-select: none;
   }
+  .brief-block.is-dragging {
+    opacity: 0.96; z-index: 6; background: #fff;
+    box-shadow: 0 10px 28px rgba(31, 36, 48, 0.16);
+  }
+  body.brief-dragging { cursor: grabbing; user-select: none; }
+  body.brief-dragging .brief-handle { cursor: grabbing; }
   .brief-block-title { margin: 0; font-size: 16px; line-height: 1.3; outline: none; flex: 1; }
+  .brief-plot-title { margin: 8px 0 4px; font-size: 13px; font-weight: 700; }
+  .brief-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .brief-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  .brief-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .brief-legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid currentColor; }
+  .brief-legend i.dashed { border-top-style: dashed; }
+  .brief-legend i.swatch { height: 10px; border: 0; background: currentColor; }
   .brief-sentence { margin: 6px 0 8px; font-size: 14px; line-height: 1.45; outline: none; }
   .brief-reset {
     display: inline-block; margin: 0 0 8px; padding: 0; border: 0; background: none;
@@ -106,7 +140,8 @@
   .brief-reset[hidden] { display: none; }
   .chart-plot { position: relative; }
   .chart-holder { height: 260px; }
-  .chart-holder.is-short { height: 200px; }
+  .chart-holder.is-short { height: 220px; }
+  .chart-holder.is-lineup { height: 720px; }
   .chart-hover {
     position: fixed; z-index: 30; display: none; min-width: 160px; max-width: 280px;
     padding: 8px 10px; background: rgba(24, 27, 36, 0.97); color: #fff;
@@ -189,8 +224,11 @@
       <div class="brief-checks" id="briefChecks"></div>
       <div class="brief-actions">
         <button type="button" class="brief-print" id="briefPrint">Print or save as PDF</button>
+        <button type="button" class="brief-svg" id="briefSvg">Download SVG</button>
+        <button type="button" class="brief-svg" id="briefSvgPages">Download SVG pages</button>
+        <span class="brief-action-status" id="briefSvgStatus" role="status"></span>
       </div>
-      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by the handle. Colors and charts stay as designed. Download Excel on a block if you want to restyle that chart.</p>
+      <p class="brief-hint">Click a headline or sentence to rewrite it. Drag a block by Drag. Open a section to add more charts. Colors and charts stay as designed. Download SVG is one long file. Canva keeps that file as one object, so it cannot be ungrouped or split onto pages. Download SVG pages is a zip of letter-size files, one page for each chart. Charts that sit side by side stay on the same page. In Canva, add a page for each file and upload it there. A chart’s own download still has Excel, PNG, and that chart alone.</p>
     </form>
 
     <article class="brief-sheet" id="briefSheet">
@@ -203,7 +241,7 @@
     </article>
   </div>
 </div>
-<script src="brief.js"></script>
+<script src="brief.js?v=20261221pages"></script>
 <script src="quirk.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>
